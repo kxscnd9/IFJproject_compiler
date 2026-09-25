@@ -70,26 +70,26 @@ enum fsm_state{
 
 struct scanner{
     char *token; // Buffer for the current token
+    size_t token_length; // Length of the current token
     char *tokens; // Buffer for all tokens
+    size_t tokens_length; // Length of the tokens buffer
     char current_char; // Current character being processed
     enum fsm_state current_state; // Current state of the finite state machine
     enum fsm_state previous_state; // Previous state of the finite state machine
-    enum token current_token; // Current token being processed
     FILE *input;
 };
 
 
-void init_scanner(FILE *input);
-void free_scanner();
-void start_scanner();
-char *get_next_char();
-void unget_char(char c); // Push a character back to the input stream
-void free_token(char *token); // Free the memory allocated for a token
+void init_scanner(struct scanner *scanner, FILE *input);
+void start_scanner(struct scanner *scanner);
+int *get_next_char(struct scanner *scanner);
+void unget_char(struct scanner *scanner, char c); // Push a character back to the input stream
 void print_token(enum token token); // Print the token type
 void print_token_value(char *token); // Print the token value
-void store_token(char *token); // Store the token in the scanner's buffer
-
-
+void store_token(struct scanner *scanner, char *token, size_t length); // Store the token in the scanner's buffer
+void free_token(char *token); // Free the memory allocated for a token
+void free_tokens(char *tokens); // Free the memory allocated for all tokens
+void free_scanner(struct scanner *scanner);
 
 
 
