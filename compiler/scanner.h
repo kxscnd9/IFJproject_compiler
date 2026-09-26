@@ -1,0 +1,95 @@
+/**
+ * @file    scanner.h
+ * @author  Kristian Duzek <xduzekk00>
+ * @date    Created : 22.9.2026
+ *          Last modified :
+ * @brief   Header file for the lexical analyzer
+ */
+
+
+#ifndef SCANNER_H
+#define SCANNER_H
+#include <stdio.h>
+
+enum token_types{
+    
+    // Keyword tokens
+    TOKEN_DEF,
+    TOKEN_STRING,
+    TOKEN_DO,
+    TOKEN_THEN,
+    TOKEN_DOUBLE,
+    TOKEN_UNIT,
+    TOKEN_ELSE,
+    TOKEN_VAL,
+    TOKEN_IF,
+    TOKEN_VAR,
+    TOKEN_IMPORT,
+    TOKEN_WHILE,
+    TOKEN_INT,
+    TOKEN_RETURN,
+
+
+
+    // Other tokens
+    TOKEN_BLOCK,
+    TOKEN_ID,
+    TOKEN_ANY,
+    TOKEN_OPEN_BRACKET,     // (
+    TOKEN_CLOSE_BRACKET,    // )
+    TOKEN_ASSIGN,
+
+    // Operator tokens
+    TOKEN_PLUS,             // +
+    TOKEN_MINUS,            // -
+    TOKEN_INCREMENT,          // ++
+    TOKEN_DECREMENT,          // --
+    TOKEN_MULTIPLY,         // *
+    TOKEN_DIVIDE,           // /
+    TOKEN_EQUAL,            // ==
+    TOKEN_NOT_EQUAL,        // !=
+    TOKEN_LESS,             // <
+    TOKEN_LESS_EQUAL,       // <=
+    TOKEN_GREATER,          // >
+    TOKEN_GREATER_EQUAL,    // >=
+    
+};
+
+
+enum fsm_state{
+    STATE_START,
+    STATE_ID,   // Identifier or keyword
+    STATE_INT, // int or number_dot 
+    STATE_NUMBER_DOT, // float or double
+    STATE_STRING, // Starts with " and ends with "
+    STATE_COMMENT,
+    STATE_EQUAL, // =
+    STATE_DONE,
+    //STATE_ASSIGN,
+};
+
+
+struct scanner{
+    char current_char; // Current character being processed
+    enum fsm_state current_state; // Current state of the finite state machine
+    FILE *input;
+};
+
+
+struct token{
+    char *value;
+    size_t lenght;
+    enum token_types type;
+};
+
+
+void init_scanner(struct scanner *scanner, FILE *input);
+void init_token(struct token *token);
+int get_next_char(struct scanner *scanner);
+void unget_char(struct scanner *scanner, char c); // Push a character back to the input stream
+void print_token_info(struct token *token); // Print the token value
+struct token get_next_token(struct scanner *scanner, struct token *token); // Get the next token from the input stream
+void free_token(struct token *token); // Free the memory allocated for a token
+
+
+#endif
