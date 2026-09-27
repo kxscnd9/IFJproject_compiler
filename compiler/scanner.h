@@ -79,6 +79,7 @@ struct scanner{
 struct token{
     char *value;
     size_t lenght;
+    size_t token_capacity;
     enum token_types type;
 };
 
@@ -88,7 +89,9 @@ void init_token(struct token *token);
 int get_next_char(struct scanner *scanner);
 void unget_char(struct scanner *scanner, char c); // Push a character back to the input stream
 void print_token_info(struct token *token); // Print the token value
-struct token get_next_token(struct scanner *scanner, struct token *token); // Get the next token from the input stream
+struct token get_next_token(struct scanner *scanner); // Get the next token from the input stream
+bool scanner_isdone(struct scanner *scanner); // Check if the scanner has reached the end of the input
+void increase_token_capacity(struct token *token); // Increase the capacity of the token value
 void free_token(struct token *token); // Free the memory allocated for a token
 
 
