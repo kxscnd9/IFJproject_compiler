@@ -7,7 +7,9 @@
  */
 
 #include "scanner.h"
+#include "stdlib.h"
 #include "stdio.h"
+#include "ctype.h"
 
 
 void init_scanner(struct scanner *scanner, FILE *input)
@@ -21,130 +23,130 @@ void init_scanner(struct scanner *scanner, FILE *input)
 void init_token(struct token *token)
 {
     token->lenght = 0;
-    token->value = NULL;
+    token->token_capacity = 2;
+    char *temp = malloc(token->token_capacity);
+    if (temp == NULL)
+    {
+        fprintf(stderr, "Memory allocation failed\n");
+        exit(1);
+    }
+    token->value = temp;
     token->type = TOKEN_ANY;
 }
 
 
-struct token get_next_token(struct scanner *scanner, struct token *token)
+struct token get_next_token(struct scanner *scanner)
 {
+    struct token token;
+    init_token(&token);
+
     while (scanner->current_char != EOF)
     {
         switch (scanner->current_state)
         {
             case STATE_START:
-
                 if (isalpha(scanner->current_char))
                 {
                     scanner->current_state = STATE_ID;
-                    token->value = malloc(token->lenght + 1);
-                    token->value[token->lenght] = scanner->current_char;
+                    increase_token_capacity(&token);
+                    token.value[token.lenght] = scanner->current_char;
+                    token.lenght++;
                     break;
                 }
                 
                 else if (isdigit(scanner->current_char))
                 {
-                    scanner->current_state = STATE_INT;
-                    token->value = malloc(token->lenght + 1);
-                    token->value[token->lenght] = scanner->current_char;
-                    break;
-                }
-
-                else if (scanner->current_char == '=')
-                {
-                    scanner->current_state = STATE_EQUAL;
-                    break;
-                }
-
-                else if (scanner->current_char == '"')
-                {
-                    scanner-> current_state = STATE_STRING;
-                    break;
-                }
-
-                else if (scanner->current_char == '+')
-                {
-                    scanner->current_char = get_next_char(scanner);
-                    
-                    if (scanner->current_char == '+')
-                    {
-                        token->type = TOKEN_INCREMENT;
-                        return *token;
-                    }
-
-                    else
-                    {
-                        unget_char(scanner, scanner->current_char);
-                        token->type = TOKEN_PLUS;
-                        return *token;
-                    }
-
-                }
-
-                else if (scanner->current_char == '-')
-                {
-                    scanner->current_char = get_next_char(scanner);
-                    
-                    if (scanner->current_char == '-')
-                    {
-                        token->type = TOKEN_DECREMENT;
-                        return *token;
-                    }
-
-                    else
-                    {
-                        unget_char(scanner, scanner->current_char);
-                        token->type = TOKEN_MINUS;
-                        return *token;
-                    }
-                }
-
-                else if (scanner->current_char == '/')
-                {
-                    scanner->current_char = get_next_char(scanner);
-                    if (scanner->current_char == '/')
-                    {
-                        scanner->current_state = STATE_COMMENT;
+                        scanner->current_state = STATE_INT;
+                        increase_token_capacity(&token);
+                        token.value[token.lenght] = scanner->current_char;
+                        token.lenght++;
                         break;
                     }
-                    else
-                    {
-                        unget_char(scanner, scanner->current_char);
-                        token->type = TOKEN_DIVIDE;
-                        return *token;
-                    }
-                }
-
-                else if (scanner->current_char == '*')
-                {
-                    token->type = TOKEN_MULTIPLY;
-                    return *token;
-                }
-
-                else if (scanner->current_char == '(')
-                {
-                    token->type = TOKEN_OPEN_BRACKET;
-                    return *token;
-                }
-
-                else if (scanner->current_char == ')')
-                {
-                    token->type = TOKEN_CLOSE_BRACKET;
-                    return *token;
-                }
-
-                else if (scanner->current_char == ' ')
-                {
-                    scanner->current_char = get_next_char(scanner);
-                    break;
-                }
 
                 else
                 {
-                    fprintf(stderr, "Unknown character: %c\n", scanner->current_char);
-                    exit(1);
+                    switch (scanner->current_char)
+                    {
+                    case '=':
+                        scanner->current_state = STATE_EQUAL;
+                        break;
+                    
+
+                    case '"':
+                        scanner->current_state = STATE_STRING;
+                        break;
+
+                    case '+':
+                        scanner->current_char = get_next_char(scanner);
+                        
+                        if (scanner->current_char == '+')
+                        {
+                            token.type = TOKEN_INCREMENT;
+                            return token;
+                        }
+
+                        else
+                        {
+                            unget_char(scanner, scanner->current_char);
+                            token.type = TOKEN_PLUS;
+                            return token;
+                        }
+                        break;
+                    
+
+                    case '-':
+                        scanner->current_char = get_next_char(scanner);
+                        
+                        if (scanner->current_char == '-')
+                        {
+                            token.type = TOKEN_DECREMENT;
+                            return token;
+                        }
+
+                        else
+                        {
+                            unget_char(scanner, scanner->current_char);
+                            token.type = TOKEN_MINUS;
+                            return token;
+                        }
+                    
+
+                    case '/':
+                        scanner->current_char = get_next_char(scanner);
+                        
+                        if (scanner->current_char == '/')
+                        {
+                            scanner->current_state = STATE_COMMENT;
+                            break;
+                        }
+                        else
+                        {
+                            unget_char(scanner, scanner->current_char);
+                            token.type = TOKEN_DIVIDE;
+                            return token;
+                        }
+
+                    case '*':
+                        token.type = TOKEN_MULTIPLY;
+                        return token;
+
+                    case '(':
+                        token.type = TOKEN_OPEN_BRACKET;
+                        return token;
+
+                    case ')':
+                        token.type = TOKEN_CLOSE_BRACKET;
+                        return token;
+
+                    case ' ':
+                        scanner->current_char = get_next_char(scanner);
+                        break;
+
+                    default:
+                        fprintf(stderr, "Unknown character: %c\n", scanner->current_char);
+                        exit(1);
+                    }
                 }
-            
                 break;
             case STATE_ID:
                 break;
@@ -160,17 +162,18 @@ struct token get_next_token(struct scanner *scanner, struct token *token)
                 else if (isdigit(scanner->current_char))
                 {
                     scanner->current_state = STATE_INT;
-                    token->value = realloc(token->lenght + 1);
-                    token->value[token->lenght] = scanner->current_char;
+                    increase_token_capacity(&token);
+                    token.value[token.lenght] = scanner->current_char;
+                    token.lenght++;
                     break;
                 }
                 else
                 {
                     unget_char(scanner, scanner->current_char);
-                    token->type = TOKEN_INT;
-                    token->value = realloc(token->lenght + 1);
-                    token->value[token->lenght] = '\0';
-                    return *token;
+                    token.type = TOKEN_INT;
+                    increase_token_capacity(&token);
+                    token.value[token.lenght] = '\0';
+                    return token;
                 }
                 break;
             case STATE_EQUAL:
@@ -217,6 +220,22 @@ void print_token_info(struct token *token)
 }
 
 
+void increase_token_capacity(struct token *token)
+{
+    if (token->lenght >= token->token_capacity)
+    {
+        token->token_capacity *= 2;
+        char * temp = realloc(token->value, token->token_capacity);
+        if (temp == NULL)
+        {
+            fprintf(stderr, "Memory allocation failed\n");
+            exit(1);
+        }
+        token->value = temp;
+    }
+}
+
+
 void free_token(struct token *token)
 {
     if (token->value != NULL)
@@ -227,5 +246,4 @@ void free_token(struct token *token)
 }
 
 
-// program bude musiet vediet ignorovat komentare
 
