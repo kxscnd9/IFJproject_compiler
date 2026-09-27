@@ -82,6 +82,7 @@ struct token get_next_token(struct scanner *scanner)
                         if (scanner->current_char == '+')
                         {
                             token.type = TOKEN_INCREMENT;
+                            scanner->current_state = STATE_START;
                             return token;
                         }
 
@@ -89,6 +90,7 @@ struct token get_next_token(struct scanner *scanner)
                         {
                             unget_char(scanner, scanner->current_char);
                             token.type = TOKEN_PLUS;
+                            scanner->current_state = STATE_START;
                             return token;
                         }
                         break;
@@ -100,6 +102,7 @@ struct token get_next_token(struct scanner *scanner)
                         if (scanner->current_char == '-')
                         {
                             token.type = TOKEN_DECREMENT;
+                            scanner->current_state = STATE_START;
                             return token;
                         }
 
@@ -107,6 +110,7 @@ struct token get_next_token(struct scanner *scanner)
                         {
                             unget_char(scanner, scanner->current_char);
                             token.type = TOKEN_MINUS;
+                            scanner->current_state = STATE_START;
                             return token;
                         }
                     
@@ -123,19 +127,23 @@ struct token get_next_token(struct scanner *scanner)
                         {
                             unget_char(scanner, scanner->current_char);
                             token.type = TOKEN_DIVIDE;
+                            scanner->current_state = STATE_START;
                             return token;
                         }
 
                     case '*':
                         token.type = TOKEN_MULTIPLY;
+                        scanner->current_state = STATE_START;
                         return token;
 
                     case '(':
                         token.type = TOKEN_OPEN_BRACKET;
+                        scanner->current_state = STATE_START;
                         return token;
 
                     case ')':
                         token.type = TOKEN_CLOSE_BRACKET;
+                        scanner->current_state = STATE_START;
                         return token;
 
                     case ' ':
@@ -173,6 +181,7 @@ struct token get_next_token(struct scanner *scanner)
                     token.type = TOKEN_INT;
                     increase_token_capacity(&token);
                     token.value[token.lenght] = '\0';
+                    scanner->current_state = STATE_START;
                     return token;
                 }
                 break;
@@ -198,6 +207,12 @@ struct token get_next_token(struct scanner *scanner)
         }
     
     }
+    scanner->current_state = STATE_DONE;
+}
+
+bool scanner_isdone(struct scanner *scanner)
+{
+    return scanner->current_state == STATE_DONE;
 }
 
 
@@ -215,7 +230,7 @@ void unget_char(struct scanner *scanner, char c)
 
 void print_token_info(struct token *token)
 {
-    printf("Token: %d\n", token->type);
+    printf("Token type: %d\n", token->type);
     printf("Token value: %s\n", token->value != NULL ? token->value : "(No value)");
 }
 
@@ -243,6 +258,25 @@ void free_token(struct token *token)
         free(token->value);
         token->value = NULL;
     }
+}
+
+
+int main()
+{
+    struct scanner scanner;
+    init_scanner(&scanner, stdin);
+
+    struct token token;
+
+    
+    while (!scanner_isdone(&scanner))
+    {
+        token = get_next_token(&scanner);
+        print_token_info(&token);
+        free_token(&token);
+    }
+
+    return 0;
 }
 
 
