@@ -45,14 +45,6 @@ void init_token(struct token *token)
 }
 
 
-char peek_char(struct scanner *scanner) // TODO add error handling
-{
-    char c = get_next_char(scanner);
-    ungetc(c, scanner->input);
-    return c;
-}
-
-
 void set_token_null(struct token *token, enum token_types type)
 {
     token->type = type;

@@ -90,7 +90,6 @@ struct token{
 void init_scanner(struct scanner *scanner, FILE *input);
 void init_token(struct token *token);
 void set_token_null(struct token *token, enum token_types type);
-char peek_char(struct scanner *scanner);
 int get_next_char(struct scanner *scanner);
 void unget_char(struct scanner *scanner, char c); // Push a character back to the input stream
 void print_token_info(struct token *token); // Print the token value
