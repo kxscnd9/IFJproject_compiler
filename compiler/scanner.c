@@ -27,7 +27,7 @@ void init_scanner(struct scanner *scanner, FILE *input)
 {
     scanner->current_state = STATE_START;
     scanner->input = input;
-    scanner->current_char = fgetc(input);
+    scanner->current_char;
 }
 
 
@@ -70,6 +70,9 @@ struct token get_next_token(struct scanner *scanner)
         switch (scanner->current_state)
         {
             case STATE_START:
+
+                scanner->current_char = get_next_char(scanner);
+
                 if (isalpha(scanner->current_char))
                 {
                     scanner->current_state = STATE_ID;
@@ -162,27 +165,24 @@ struct token get_next_token(struct scanner *scanner)
                     case '*':
                         set_token_null(&token, TOKEN_MULTIPLY)  ;
                         scanner->current_state = STATE_START;
-                        scanner->current_char = get_next_char(scanner);
                         return token;
 
                     case '(':
                         set_token_null(&token, TOKEN_OPEN_BRACKET);
                         scanner->current_state = STATE_START;
-                        scanner->current_char = get_next_char(scanner);
                         return token;
 
                     case ')':
                         set_token_null(&token, TOKEN_CLOSE_BRACKET);
                         scanner->current_state = STATE_START;
-                        scanner->current_char = get_next_char(scanner);
                         return token;
 
                     case ' ':
-                        scanner->current_char = get_next_char(scanner);
+                        scanner->current_state = STATE_START;
                         break;
                     
                     case '\n':
-                        scanner->current_char = get_next_char(scanner);
+                        scanner->current_state = STATE_START;
                         break;
 
                     default:
@@ -217,9 +217,26 @@ struct token get_next_token(struct scanner *scanner)
                     scanner->current_state = STATE_START;
                     return token;
                 }
-                break;
+            
             case STATE_EQUAL:
-                // equal state
+                
+                scanner->current_char = get_next_char(scanner);
+                
+                if (scanner->current_char == '=')
+                {
+                    set_token_null(&token, TOKEN_EQUAL);
+                    scanner->current_state = STATE_START;
+                    return token;
+                }
+
+                else
+                {
+                    unget_char(scanner, scanner->current_char);
+                    set_token_null(&token, TOKEN_ASSIGN);
+                    scanner->current_state = STATE_START;
+                    return token;
+                }
+
                 break;
             case STATE_STRING:
                 // string state
