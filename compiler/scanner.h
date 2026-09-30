@@ -40,6 +40,7 @@ enum token_types{
     TOKEN_OPEN_BRACKET,     // (
     TOKEN_CLOSE_BRACKET,    // )
     TOKEN_ASSIGN,
+    TOKEN_EOF,
 
     // Operator tokens
     TOKEN_PLUS,             // +
@@ -73,7 +74,7 @@ enum fsm_state{
 
 
 struct scanner{
-    char current_char; // Current character being processed
+    int current_char; // Current character being processed
     enum fsm_state current_state; // Current state of the finite state machine
     FILE *input;
 };

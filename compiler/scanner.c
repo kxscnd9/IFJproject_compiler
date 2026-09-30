@@ -27,7 +27,7 @@ void init_scanner(struct scanner *scanner, FILE *input)
 {
     scanner->current_state = STATE_START;
     scanner->input = input;
-    scanner->current_char;
+    scanner->current_char = 0;
 }
 
 
@@ -177,6 +177,11 @@ struct token get_next_token(struct scanner *scanner)
                         scanner->current_state = STATE_START;
                         break;
 
+                    case EOF:
+                        set_token_null(&token, TOKEN_EOF);
+                        scanner->current_state = STATE_DONE;
+                        return token;
+
                     default:
                         fprintf(stderr, "Unknown character: %c\n", scanner->current_char);
                         exit(1);
@@ -260,6 +265,7 @@ struct token get_next_token(struct scanner *scanner)
                 }   
 
                 break;
+            
             default:
                 fprintf(stderr, "Unknown state: %d\n", scanner->current_state);
                 exit(1);
