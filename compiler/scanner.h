@@ -32,6 +32,8 @@ enum token_types{
 
 
     // Other tokens
+    TOKEN_LINE_COMMENT,
+    TOKEN_BLOCK_COMMENT,
     TOKEN_BLOCK,
     TOKEN_ID,
     TOKEN_ANY,
@@ -42,8 +44,8 @@ enum token_types{
     // Operator tokens
     TOKEN_PLUS,             // +
     TOKEN_MINUS,            // -
-    TOKEN_INCREMENT,          // ++
-    TOKEN_DECREMENT,          // --
+    TOKEN_INCREMENT,        // ++
+    TOKEN_DECREMENT,        // --
     TOKEN_MULTIPLY,         // *
     TOKEN_DIVIDE,           // /
     TOKEN_EQUAL,            // ==
@@ -62,10 +64,11 @@ enum fsm_state{
     STATE_INT, // int or number_dot 
     STATE_NUMBER_DOT, // float or double
     STATE_STRING, // Starts with " and ends with "
-    STATE_COMMENT,
+    STATE_LINE_COMMENT,
+    STATE_BLOCK_COMMENT,
     STATE_EQUAL, // =
     STATE_DONE,
-    //STATE_ASSIGN,
+    STATE_ASSIGN,
 };
 
 
@@ -86,12 +89,13 @@ struct token{
 
 void init_scanner(struct scanner *scanner, FILE *input);
 void init_token(struct token *token);
+void set_token_null(struct token *token, enum token_types type);
 int get_next_char(struct scanner *scanner);
 void unget_char(struct scanner *scanner, char c); // Push a character back to the input stream
 void print_token_info(struct token *token); // Print the token value
 struct token get_next_token(struct scanner *scanner); // Get the next token from the input stream
 bool scanner_isdone(struct scanner *scanner); // Check if the scanner has reached the end of the input
-void increase_token_capacity(struct token *token); // Increase the capacity of the token value
+int append_char(struct token *token, char c); // Append a character to the token value
 void free_token(struct token *token); // Free the memory allocated for a token
 
 
