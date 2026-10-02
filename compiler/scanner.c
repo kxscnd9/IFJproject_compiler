@@ -58,6 +58,13 @@ struct token get_next_token(struct scanner *scanner)
     struct token token;
     init_token(&token);
 
+    if (scanner->current_char == EOF)
+    {
+        scanner->current_state = STATE_DONE;
+        set_token_null(&token, TOKEN_EOF);
+        return token;
+    }
+    
     while (scanner->current_char != EOF)
     {
         switch (scanner->current_state)
@@ -89,7 +96,6 @@ struct token get_next_token(struct scanner *scanner)
 
                 case '"':
                     scanner->current_state = STATE_STRING;
-                    scanner->current_char = get_next_char(scanner);
                     break;
 
                 case '+':
@@ -261,7 +267,7 @@ struct token get_next_token(struct scanner *scanner)
                     scanner->current_state = STATE_START;
                     return token;
                 }
-
+                
                 else
                 {
                     unget_char(scanner, scanner->current_char);
@@ -270,20 +276,122 @@ struct token get_next_token(struct scanner *scanner)
                     return token;
                 }
             
-            case STATE_STRING: // TODO pripady ako ""AHOJ"", """"""
-                while (scanner->current_char != '"')
+            case STATE_STRING: // TODO pripady ako ""AHOJ"", """ """, """" , """""
+
+                int counter = 0; // counter for ("); 
+                while (scanner->current_char == '"')
                 {
-                    append_char(&token, scanner->current_char);
+                    counter++;
                     scanner->current_char = get_next_char(scanner);
                 }
-                token.type = TOKEN_STRING;
-                scanner->current_state = STATE_START;
-                append_char(&token, '\0');
-                return token;
+
+                if (counter == 1) // string that sould look like: "abcd"
+                {
+                    while (scanner->current_char != '"' || scanner->current_char == '\n')
+                    {
+                        append_char(&token, scanner->current_char);
+                        scanner->current_char = get_next_char(scanner);
+                    }
+                    
+                    if (scanner->current_char == '\n')
+                    {
+                        // TODO chybove hlasenie, v riadku je novy riadok, ale string sa neskoncil
+                    }
+
+                    scanner->current_char = get_next_char(scanner);
+                    if (scanner->current_char == '"') 
+                    {
+                            // TODO chybove hlasenie, invalidny pocet ("abcd"")
+                            unget_char(scanner, scanner->current_char);
+                    }
+                    unget_char(scanner, scanner->current_char);
+
+                    token.type = TOKEN_STRING;
+                    scanner->current_state = STATE_START;
+                    append_char(&token, '\0');
+                    return token;
+                }
+
+                else if (counter == 2) // empty string: ""
+                {
+                        unget_char(scanner, scanner->current_char);
+                        token.type = TOKEN_STRING;
+                        scanner->current_state = STATE_START;
+                        append_char(&token, '\0');
+                        return token;
+                }
+
+                else if (counter == 3) // block string case ("""  """)
+                {
+                    while (scanner->current_char != '"')
+                    {
+                        append_char(&token, scanner->current_char);
+                        scanner->current_char = get_next_char(scanner);
+                    }
+
+                    if (get_next_char(scanner) == '"')
+                    {
+                        if (get_next_char(scanner) == '"') // block string case ("""  """)
+                        {
+                            token.type = TOKEN_STRING;
+                            scanner->current_state = STATE_START;
+                            append_char(&token, '\0');
+                            return token;
+                        }
+                        else
+                        {
+                            // TODO chybove hlasenie, invalidny pocet ("""abcd  "")
+                        }
+                    }
+
+                    else
+                    {
+                        // TODO chybove hlasenie, invalidny pocet ("""abcd  ")
+                    }
+                }
+                else // more than 3 quotes, invalid string case (""""abcd  "")
+                {
+                    // TODO chybove hlasenie, invalidny pocet ("""""....)
+                }
+
+                
                 
             case STATE_LINE_COMMENT:
-                // comment state could be division
+                while (scanner->current_char != '\n' && scanner->current_char != EOF)
+                {
+                    scanner->current_char = get_next_char(scanner);
+                }
+    
+                scanner->current_state = STATE_START;
+                
                 break;
+
+            case STATE_BLOCK_COMMENT:
+                while (1)
+                {
+                    scanner->current_char = get_next_char(scanner);
+                    while (scanner->current_char != '*' && scanner->current_char != EOF)
+                    {
+                        scanner->current_char = get_next_char(scanner);
+                    }
+
+                    if (scanner->current_char == EOF)
+                    {
+                        set_token_null(&token, TOKEN_EOF);
+                        scanner->current_state = STATE_DONE;
+                        return token;
+                    }
+                    scanner->current_char = get_next_char(scanner);
+
+                    if (scanner->current_char == '/')
+                    {
+                        scanner->current_state = STATE_START;
+                        break;
+                    }
+                    unget_char(scanner, scanner->current_char);
+                }
+
+            
             case STATE_DONE:
                 // done state
                 break;
@@ -393,6 +501,7 @@ int main()
         print_token_info(&token);
         free_token(&token);
     }
+
 
     return 0;
 }
