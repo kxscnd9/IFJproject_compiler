@@ -14,7 +14,7 @@
 enum token_types{
     
     // Keyword tokens
-    TOKEN_DEF,
+    TOKEN_DEF,  
     TOKEN_STRING,
     TOKEN_DO,
     TOKEN_THEN,
@@ -40,6 +40,7 @@ enum token_types{
     TOKEN_OPEN_BRACKET,     // (
     TOKEN_CLOSE_BRACKET,    // )
     TOKEN_ASSIGN,
+    TOKEN_EOF,
 
     // Operator tokens
     TOKEN_PLUS,             // +
@@ -73,7 +74,7 @@ enum fsm_state{
 
 
 struct scanner{
-    char current_char; // Current character being processed
+    int current_char; // Current character being processed
     enum fsm_state current_state; // Current state of the finite state machine
     FILE *input;
 };
@@ -91,7 +92,7 @@ void init_scanner(struct scanner *scanner, FILE *input);
 void init_token(struct token *token);
 void set_token_null(struct token *token, enum token_types type);
 int get_next_char(struct scanner *scanner);
-void unget_char(struct scanner *scanner, char c); // Push a character back to the input stream
+void unget_char(struct scanner *scanner, int c); // Push a character back to the input stream
 void print_token_info(struct token *token); // Print the token value
 struct token get_next_token(struct scanner *scanner); // Get the next token from the input stream
 bool scanner_isdone(struct scanner *scanner); // Check if the scanner has reached the end of the input
