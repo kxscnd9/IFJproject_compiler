@@ -40,6 +40,7 @@ enum token_types{
     TOKEN_CLOSE_BRACKET,    // )
     TOKEN_ASSIGN,
     TOKEN_EOF,
+    TOKEN_ERR,
 
     // Operator tokens
     TOKEN_PLUS,             // +
@@ -114,6 +115,7 @@ struct token get_next_token(struct scanner *scanner); // Get the next token from
 bool scanner_isdone(struct scanner *scanner); // Check if the scanner has reached the end of the input
 int append_char(struct token *token, char c); // Append a character to the token value
 void free_token(struct token *token); // Free the memory allocated for a token
+void internal_error(const char *message, struct token *token); // Handle internal errors
 
 
 #endif

@@ -38,9 +38,11 @@ static const struct keyword keywords[] = {
 
 // ERROR HANDLING
 
-void internal_error(const char *message)
+void internal_error(const char *message, struct token *token)
 {
     fprintf(stderr, "[scanner] internal error: %s\n", message);
+    free_token(token);
+    exit(1);
     
 }
 
@@ -62,7 +64,7 @@ void init_token(struct token *token)
     char *temp = malloc(token->token_capacity);
     if (temp == NULL)
     {
-        internal_error("Memory allocation failed, CODE: 99");
+        internal_error("Memory allocation failed, CODE: 99", token);
     }
     token->value = temp;
     token->type = TOKEN_ANY;
@@ -430,7 +432,8 @@ struct token get_next_token(struct scanner *scanner)
                             append_char(&token, '\0');
                             return token;
                     }
-                }    
+                }
+                internal_error("CODE 1: Unexpected EOF while scanning string literal", &token);
             
     
             case STATE_LINE_COMMENT:
@@ -553,7 +556,7 @@ int append_char(struct token *token, char c)
         char * temp = realloc(token->value, token->token_capacity);
         if (temp == NULL)
         {
-            internal_error("Memory allocation failed, CODE: 99");
+            internal_error("Memory allocation failed, CODE: 99", token);
         }
         else
         {
