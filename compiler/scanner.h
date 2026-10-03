@@ -57,16 +57,27 @@ enum token_types{
 
 
 enum fsm_state{
+    // SCANNER MACHINE STATES
     STATE_START,
     STATE_ID,   // Identifier or keyword
     STATE_INT, // int or number_dot 
     STATE_NUMBER_DOT, // float or double
-    STATE_STRING, // Starts with " and ends with "
+    STATE_STRING, // Starts with " and ends with " 
     STATE_LINE_COMMENT,
     STATE_BLOCK_COMMENT,
     STATE_EQUAL, // =
     STATE_DONE,
     STATE_ASSIGN,
+
+    // STRING MACHINE STATES
+    STR1,
+    STR2,
+    BODY,
+    MULTI_STR,
+    MULTI_BODY,
+    MULTI_END1,
+    MULTI_END2,
+    STR_END,
 };
 
 

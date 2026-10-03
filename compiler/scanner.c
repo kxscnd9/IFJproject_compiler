@@ -226,7 +226,7 @@ struct token get_next_token(struct scanner *scanner)
         
         case STATE_ID:
 
-            while (isalnum(scanner->current_char))
+            while (isalnum(scanner->current_char) || scanner->current_char == '_')
             {
                 append_char(&token, scanner->current_char);
                 scanner->current_char = get_next_char(scanner);
@@ -287,85 +287,113 @@ struct token get_next_token(struct scanner *scanner)
                 }
             
             case STATE_STRING:
+                
+                scanner->current_state = STR1;
+                while(1)
+                {   
+                    switch (scanner->current_state)
+                    {  
+                        case STR1:
+                            scanner->current_char = get_next_char(scanner);
 
-                int counter = 0; // counter for ("); 
-                while (scanner->current_char == '"')
-                {
-                    counter++;
-                    scanner->current_char = get_next_char(scanner);
-                }
+                            if (scanner->current_char == '"')
+                            {
+                                scanner->current_state = STR2;
+                                break;
+                            }
+                            else
+                            {
+                                scanner->current_state = BODY;
+                                break;
+                            }
+                        
+                        case STR2:
+                            scanner->current_char = get_next_char(scanner);
 
-                if (counter == 1) // string that sould look like: "abcd"
-                {
-                    while (scanner->current_char != '"' || scanner->current_char == '\n')
-                    {
-                        append_char(&token, scanner->current_char);
-                        scanner->current_char = get_next_char(scanner);
-                    }
-                    
-                    if (scanner->current_char == '\n')
-                    {
-                        // TODO chybove hlasenie, v riadku je novy riadok, ale string sa neskoncil
-                    }
+                            if (scanner->current_char == '"')
+                            {
+                                scanner->current_state = MULTI_STR;
+                                break;
+                            }
+                            scanner->current_state = STR_END;
+                            break;
 
-                    scanner->current_char = get_next_char(scanner);
-                    if (scanner->current_char == '"') 
-                    {
-                            // TODO chybove hlasenie, invalidny pocet ("abcd"")
-                            unget_char(scanner, scanner->current_char);
-                    }
-                    unget_char(scanner, scanner->current_char);
+                        case BODY:
+                            
+                            while (scanner->current_char != '"')
+                            {
+                                append_char(&token, scanner->current_char);
+                                scanner->current_char = get_next_char(scanner);
+                            }
+                            scanner->current_state = STR_END;
+                            break;
 
-                    token.type = TOKEN_STRING;
-                    scanner->current_state = STATE_START;
-                    append_char(&token, '\0');
-                    return token;
-                }
+                        case MULTI_STR:
+            
+                            scanner->current_char = get_next_char(scanner);
 
-                else if (counter == 2) // empty string: ""
-                {
-                        unget_char(scanner, scanner->current_char);
-                        token.type = TOKEN_STRING;
-                        scanner->current_state = STATE_START;
-                        append_char(&token, '\0');
-                        return token;
-                }
+                            if (scanner->current_char == '"')
+                            {
+                                scanner->current_state = MULTI_END1;
+                                break;
+                            }
+                            else
+                            {
+                                append_char(&token, scanner->current_char);
+                                scanner->current_state = MULTI_BODY;
+                                scanner->current_char = get_next_char(scanner);
+                                break;
+                            }
+                        case MULTI_BODY:
+                            
+                            
+                            while (scanner->current_char != '"')
+                            {
+                                append_char(&token, scanner->current_char);
+                                scanner->current_char = get_next_char(scanner);
+                            }
+                            
+                            scanner->current_state = MULTI_END1;
+                            break;
+                        case MULTI_END1:
+                            
+                            scanner->current_char = get_next_char(scanner);
+                            
+                            if (scanner->current_char == '"')
+                            {
+                                scanner->current_state = MULTI_END2;
+                                break;
+                            }
+                            // appending previous "
+                            append_char(&token, '"');
+                            scanner->current_state = MULTI_BODY;
+                            break;  
 
-                else if (counter == 3) // block string case ("""  """)
-                {
-                    while (scanner->current_char != '"')
-                    {
-                        append_char(&token, scanner->current_char);
-                        scanner->current_char = get_next_char(scanner);
-                    }
+                        case MULTI_END2:
+           
+                            scanner->current_char = get_next_char(scanner);
 
-                    if (get_next_char(scanner) == '"')
-                    {
-                        if (get_next_char(scanner) == '"') // block string case ("""  """)
-                        {
+                            if (scanner->current_char == '"')
+                            {
+                                scanner->current_state = STR_END;
+                                break;
+                            }
+                            // appending previous two "
+                            append_char(&token, '"');
+                            append_char(&token, '"');
+                            fprintf(stderr, "current_char: %c\n", scanner->current_char);
+                            scanner->current_state = MULTI_BODY;
+                            break;
+                        
+                        case STR_END:
                             token.type = TOKEN_STRING;
                             scanner->current_state = STATE_START;
                             append_char(&token, '\0');
                             return token;
-                        }
-                        else
-                        {
-                            // TODO chybove hlasenie, invalidny pocet ("""abcd  "")
-                        }
                     }
-
-                    else
-                    {
-                        // TODO chybove hlasenie, invalidny pocet ("""abcd  ")
-                    }
-                }
-                else // more than 3 quotes, invalid string case (""""abcd  "")
-                {
-                    // TODO chybove hlasenie, invalidny pocet ("""""....)
-                }
-
-                
-                
+                }    
+            
+    
             case STATE_LINE_COMMENT:
                 while (scanner->current_char != '\n' && scanner->current_char != EOF)
                 {
