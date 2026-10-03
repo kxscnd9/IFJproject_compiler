@@ -289,11 +289,12 @@ struct token get_next_token(struct scanner *scanner)
             case STATE_STRING:
                 
                 scanner->current_state = STR1;
-                while(1)
+                while(scanner->current_char != EOF)
                 {   
                     switch (scanner->current_state)
                     {  
                         case STR1:
+
                             scanner->current_char = get_next_char(scanner);
 
                             if (scanner->current_char == '"')
@@ -308,6 +309,7 @@ struct token get_next_token(struct scanner *scanner)
                             }
                         
                         case STR2:
+
                             scanner->current_char = get_next_char(scanner);
 
                             if (scanner->current_char == '"')
@@ -322,10 +324,46 @@ struct token get_next_token(struct scanner *scanner)
                             
                             while (scanner->current_char != '"')
                             {
+                                if (scanner->current_char == '\\')
+                                {
+                                    scanner->current_state = BACKSLASH;
+                                    break;
+                                }
+                                
                                 append_char(&token, scanner->current_char);
                                 scanner->current_char = get_next_char(scanner);
                             }
-                            scanner->current_state = STR_END;
+                            if (scanner->current_state != BACKSLASH)
+                            {
+                                scanner->current_state = STR_END;
+                            }
+                            break;
+
+                        case BACKSLASH:
+
+                            scanner->current_char = get_next_char(scanner);
+
+                            switch (scanner->current_char)
+                            {
+                                case 'n':
+                                    append_char(&token, '\n');
+                                    break;
+                                case 't':
+                                    append_char(&token, '\t');
+                                    break;
+                                case '\\':
+                                    append_char(&token, '\\');
+                                    break;
+                                case '"':
+                                    append_char(&token, '"');
+                                    break;
+                                default:
+                                    append_char(&token, '\\');
+                                    append_char(&token, scanner->current_char);
+                            }
+                            
+                            scanner->current_state = BODY;
+                            scanner->current_char = get_next_char(scanner);
                             break;
 
                         case MULTI_STR:
@@ -344,8 +382,8 @@ struct token get_next_token(struct scanner *scanner)
                                 scanner->current_char = get_next_char(scanner);
                                 break;
                             }
+
                         case MULTI_BODY:
-                            
                             
                             while (scanner->current_char != '"')
                             {
@@ -355,6 +393,7 @@ struct token get_next_token(struct scanner *scanner)
                             
                             scanner->current_state = MULTI_END1;
                             break;
+
                         case MULTI_END1:
                             
                             scanner->current_char = get_next_char(scanner);
@@ -381,11 +420,11 @@ struct token get_next_token(struct scanner *scanner)
                             // appending previous two "
                             append_char(&token, '"');
                             append_char(&token, '"');
-                            fprintf(stderr, "current_char: %c\n", scanner->current_char);
                             scanner->current_state = MULTI_BODY;
                             break;
                         
                         case STR_END:
+
                             token.type = TOKEN_STRING;
                             scanner->current_state = STATE_START;
                             append_char(&token, '\0');
@@ -405,7 +444,7 @@ struct token get_next_token(struct scanner *scanner)
                 break;
 
             case STATE_BLOCK_COMMENT:
-                while (1)
+                while (scanner->current_char != EOF)
                 {
                     scanner->current_char = get_next_char(scanner);
                     while (scanner->current_char != '*' && scanner->current_char != EOF)
@@ -559,6 +598,3 @@ int main()
 
     return 0;
 }
-
-
-

@@ -73,6 +73,7 @@ enum fsm_state{
     STR1,
     STR2,
     BODY,
+    BACKSLASH,
     MULTI_STR,
     MULTI_BODY,
     MULTI_END1,
