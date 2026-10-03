@@ -9,12 +9,13 @@
 
 #ifndef SCANNER_H
 #define SCANNER_H
+
 #include <stdio.h>
 
 enum token_types{
     
     // Keyword tokens
-    TOKEN_DEF,  
+    TOKEN_DEF,
     TOKEN_STRING,
     TOKEN_DO,
     TOKEN_THEN,
@@ -28,8 +29,6 @@ enum token_types{
     TOKEN_WHILE,
     TOKEN_INT,
     TOKEN_RETURN,
-
-
 
     // Other tokens
     TOKEN_LINE_COMMENT,
@@ -45,8 +44,6 @@ enum token_types{
     // Operator tokens
     TOKEN_PLUS,             // +
     TOKEN_MINUS,            // -
-    TOKEN_INCREMENT,        // ++
-    TOKEN_DECREMENT,        // --
     TOKEN_MULTIPLY,         // *
     TOKEN_DIVIDE,           // /
     TOKEN_EQUAL,            // ==
@@ -73,14 +70,14 @@ enum fsm_state{
 };
 
 
-struct scanner{
+struct scanner {
     int current_char; // Current character being processed
     enum fsm_state current_state; // Current state of the finite state machine
     FILE *input;
 };
 
 
-struct token{
+struct token {
     char *value;
     size_t lenght;
     size_t token_capacity;
@@ -88,10 +85,17 @@ struct token{
 };
 
 
+struct keyword{
+    const char *name;
+    enum token_types token;
+};
+
+
 void init_scanner(struct scanner *scanner, FILE *input);
 void init_token(struct token *token);
 void set_token_null(struct token *token, enum token_types type);
 int get_next_char(struct scanner *scanner);
+bool is_keyword(struct token *token);
 void unget_char(struct scanner *scanner, int c); // Push a character back to the input stream
 void print_token_info(struct token *token); // Print the token value
 struct token get_next_token(struct scanner *scanner); // Get the next token from the input stream

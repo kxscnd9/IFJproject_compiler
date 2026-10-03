@@ -6,12 +6,35 @@
  * @brief   Implementation of the lexical analyzer
  */
 
+
 #include "scanner.h"
 #include "stdlib.h"
 #include "stdio.h"
 #include "ctype.h"
+#include "string.h"
+
 
 #define TOKEN_INITIAL_CAPACITY 2
+#define KEY_WORD_COUNT 14
+
+
+static const struct keyword keywords[] = {
+    {"def", TOKEN_DEF},  
+    {"string", TOKEN_STRING},
+    {"do", TOKEN_DO},
+    {"then", TOKEN_THEN},
+    {"double", TOKEN_DOUBLE},
+    {"unit", TOKEN_UNIT},
+    {"else", TOKEN_ELSE},
+    {"val", TOKEN_VAL},
+    {"if", TOKEN_IF},
+    {"var", TOKEN_VAR},
+    {"import", TOKEN_IMPORT},
+    {"while", TOKEN_WHILE},
+    {"int", TOKEN_INT},
+    {"return",TOKEN_RETURN}
+};
+
 
 // ERROR HANDLING
 
@@ -76,7 +99,6 @@ struct token get_next_token(struct scanner *scanner)
                 if (isalpha(scanner->current_char))
                 {
                     scanner->current_state = STATE_ID;
-                    append_char(&token, scanner->current_char);
                     break;
                 }
                 
@@ -99,43 +121,14 @@ struct token get_next_token(struct scanner *scanner)
                     break;
 
                 case '+':
-                    scanner->current_char = get_next_char(scanner);
-                    
-                    if (scanner->current_char == '+')
-                    {
-                        set_token_null(&token, TOKEN_INCREMENT);
-                        scanner->current_state = STATE_START;
-                        return token;
-                    }
-
-                    else
-                    {
-                        unget_char(scanner, scanner->current_char);
-                        set_token_null(&token, TOKEN_PLUS);
-                        scanner->current_state = STATE_START;
-                        return token;
-                    }
-                    break;
-                
+                    set_token_null(&token, TOKEN_PLUS);
+                    scanner->current_state = STATE_START;
+                    return token;
 
                 case '-':
-                    scanner->current_char = get_next_char(scanner);
-                    
-                    if (scanner->current_char == '-')
-                    {
-                        set_token_null(&token, TOKEN_DECREMENT);
-                        scanner->current_state = STATE_START;
-                        return token;
-                    }
-
-                    else
-                    {
-                        unget_char(scanner, scanner->current_char);
-                        set_token_null(&token, TOKEN_MINUS);
-                        scanner->current_state = STATE_START;
-                        return token;
-                    }
-                
+                    set_token_null(&token, TOKEN_MINUS);
+                    scanner->current_state = STATE_START;
+                    return token;                
 
                 case '/':
                     scanner->current_char = get_next_char(scanner);
@@ -230,8 +223,25 @@ struct token get_next_token(struct scanner *scanner)
                 }
                 
             break;
+        
         case STATE_ID:
-            break;
+
+            while (isalnum(scanner->current_char))
+            {
+                append_char(&token, scanner->current_char);
+                scanner->current_char = get_next_char(scanner);
+            }
+
+            if (!is_keyword(&token))
+            {
+                token.type = TOKEN_ID;
+                scanner->current_state = STATE_START;
+                return token;
+            }
+            
+            scanner->current_state = STATE_START;
+            return token;
+
         case STATE_INT:
             
             scanner->current_char = get_next_char(scanner);
@@ -276,7 +286,7 @@ struct token get_next_token(struct scanner *scanner)
                     return token;
                 }
             
-            case STATE_STRING: // TODO pripady ako ""AHOJ"", """ """, """" , """""
+            case STATE_STRING:
 
                 int counter = 0; // counter for ("); 
                 while (scanner->current_char == '"')
@@ -426,6 +436,22 @@ struct token get_next_token(struct scanner *scanner)
     }
     scanner->current_state = STATE_DONE;
 }
+
+
+bool is_keyword(struct token *token)
+{
+    for (int i = 0; i < KEY_WORD_COUNT; i++)
+    {
+        if (strcmp(token->value, keywords[i].name) == 0)
+        {
+            free(token->value);
+            set_token_null(token, keywords[i].token);
+            return true;
+        }
+    }
+    return false;
+}
+
 
 bool scanner_isdone(struct scanner *scanner)
 {
