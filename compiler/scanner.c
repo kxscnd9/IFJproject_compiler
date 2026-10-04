@@ -447,29 +447,43 @@ struct token get_next_token(struct scanner *scanner)
                 break;
 
             case STATE_BLOCK_COMMENT:
+                int depth = 1;
                 while (scanner->current_char != EOF)
                 {
                     scanner->current_char = get_next_char(scanner);
-                    while (scanner->current_char != '*' && scanner->current_char != EOF)
+                    
+                    if (scanner->current_char == '/')
                     {
                         scanner->current_char = get_next_char(scanner);
+                        if (scanner->current_char == '*')
+                        {
+                            depth ++;
+                            scanner->current_char = get_next_char(scanner);
+                        }
                     }
 
-                    if (scanner->current_char == EOF)
+                    if (scanner->current_char == '*')
                     {
-                        set_token_null(&token, TOKEN_EOF);
-                        scanner->current_state = STATE_DONE;
-                        return token;
+                        scanner->current_char = get_next_char(scanner);
+                        if (scanner->current_char == '/')
+                        {
+                            depth --;
+                            
+                        }
                     }
-                    scanner->current_char = get_next_char(scanner);
-
-                    if (scanner->current_char == '/')
+                    if (depth == 0)
                     {
                         scanner->current_state = STATE_START;
                         break;
                     }
-                    unget_char(scanner, scanner->current_char);
                 }
+                if (depth != 0)
+                {
+                    internal_error("CODE 1: Block comment not closed", &token);
+                }
+
+                break;
+
 
             
             case STATE_DONE:
@@ -504,7 +518,9 @@ struct token get_next_token(struct scanner *scanner)
         }
     
     }
+    set_token_null(&token, TOKEN_EOF);
     scanner->current_state = STATE_DONE;
+    return token;
 }
 
 
@@ -582,22 +598,3 @@ void free_token(struct token *token)
     }
 }
 
-
-int main()
-{
-    struct scanner scanner;
-    init_scanner(&scanner, stdin);
-
-    struct token token;
-
-    
-    while (!scanner_isdone(&scanner))
-    {
-        token = get_next_token(&scanner);
-        print_token_info(&token);
-        free_token(&token);
-    }
-
-
-    return 0;
-}
