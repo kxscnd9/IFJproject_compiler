@@ -9,12 +9,13 @@
 
 #ifndef SCANNER_H
 #define SCANNER_H
+
 #include <stdio.h>
 
 enum token_types{
     
     // Keyword tokens
-    TOKEN_DEF,  
+    TOKEN_DEF,
     TOKEN_STRING,
     TOKEN_DO,
     TOKEN_THEN,
@@ -29,8 +30,6 @@ enum token_types{
     TOKEN_INT,
     TOKEN_RETURN,
 
-
-
     // Other tokens
     TOKEN_LINE_COMMENT,
     TOKEN_BLOCK_COMMENT,
@@ -41,12 +40,11 @@ enum token_types{
     TOKEN_CLOSE_BRACKET,    // )
     TOKEN_ASSIGN,
     TOKEN_EOF,
+    TOKEN_ERR,
 
     // Operator tokens
     TOKEN_PLUS,             // +
     TOKEN_MINUS,            // -
-    TOKEN_INCREMENT,        // ++
-    TOKEN_DECREMENT,        // --
     TOKEN_MULTIPLY,         // *
     TOKEN_DIVIDE,           // /
     TOKEN_EQUAL,            // ==
@@ -60,27 +58,39 @@ enum token_types{
 
 
 enum fsm_state{
+    // SCANNER MACHINE STATES
     STATE_START,
     STATE_ID,   // Identifier or keyword
     STATE_INT, // int or number_dot 
     STATE_NUMBER_DOT, // float or double
-    STATE_STRING, // Starts with " and ends with "
+    STATE_STRING, // Starts with " and ends with " 
     STATE_LINE_COMMENT,
     STATE_BLOCK_COMMENT,
     STATE_EQUAL, // =
     STATE_DONE,
     STATE_ASSIGN,
+
+    // STRING MACHINE STATES
+    STR1,
+    STR2,
+    BODY,
+    BACKSLASH,
+    MULTI_STR,
+    MULTI_BODY,
+    MULTI_END1,
+    MULTI_END2,
+    STR_END,
 };
 
 
-struct scanner{
+struct scanner {
     int current_char; // Current character being processed
     enum fsm_state current_state; // Current state of the finite state machine
     FILE *input;
 };
 
 
-struct token{
+struct token {
     char *value;
     size_t lenght;
     size_t token_capacity;
@@ -88,16 +98,24 @@ struct token{
 };
 
 
+struct keyword{
+    const char *name;
+    enum token_types token;
+};
+
+
 void init_scanner(struct scanner *scanner, FILE *input);
 void init_token(struct token *token);
 void set_token_null(struct token *token, enum token_types type);
 int get_next_char(struct scanner *scanner);
+bool is_keyword(struct token *token);
 void unget_char(struct scanner *scanner, int c); // Push a character back to the input stream
 void print_token_info(struct token *token); // Print the token value
 struct token get_next_token(struct scanner *scanner); // Get the next token from the input stream
 bool scanner_isdone(struct scanner *scanner); // Check if the scanner has reached the end of the input
 int append_char(struct token *token, char c); // Append a character to the token value
 void free_token(struct token *token); // Free the memory allocated for a token
+void internal_error(const char *message, struct token *token); // Handle internal errors
 
 
 #endif
