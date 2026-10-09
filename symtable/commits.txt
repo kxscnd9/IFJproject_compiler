@@ -1,0 +1,3 @@
+Prvních několik commitů jsem si zkoušel jen lokálně na PC v jiném souboru, protože jsem měl nějaké problémy se spuštěním na gitu
+(šli mi jen uložit) a zapomněl jsem přidat #include "symtable.h" do souboru spojený s gitem, proto nejde přeložit.
+Následně jsem to zprovoznil a zjistil, že je tam tato chyba. 
