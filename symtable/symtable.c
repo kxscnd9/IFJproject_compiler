@@ -2,6 +2,7 @@
 // Year: 2026
 // xlogin: xkotlam00
 #include <stdlib.h>
+#include "symtable.h"
 #include <string.h>
 
 static size_t hash(const char *str, size_t size) {
@@ -56,4 +57,47 @@ SymbolData *st_search(const SymTable *table, const char *key) {
         }
     }
     return NULL;
+}
+
+// Inserts new symboll into the table, key exists = update data
+bool st_insert(SymTable *table, const char *key, SymbolType sym_type, DataType data_type){
+    if (!table || !key) {
+        return false;
+    }
+    // Check if the key already exists, ifso update data
+    SymbolData *data = st_search(table, key);
+    if (data) {
+        data->sym_type = sym_type;
+        data->data_type = data_type;
+        return true;
+    }
+    if ((double)(table->count + 1) / (double)table->size > 0.75){
+        // there will be resize function
+    }
+    if (table->count >= table->size) {
+        return false;
+    }
+    // Copy
+    size_t len = strlen(key) + 1;
+    char *copy = malloc(len);
+    if (!copy){
+        return false;
+    }
+    memcpy(copy, key, len);
+    size_t idx = hash(copy, table->size);
+    for (size_t n = 0; n < table->size; n++) {
+        if (table->items[idx].state != TAKEN) {
+            table->items[idx].data.key = copy;
+            table->items[idx].data.sym_type = sym_type;
+            table->items[idx].data.data_type = data_type;
+            table->items[idx].state = TAKEN;
+            
+            table->count++;
+            return true;
+        }
+        idx = (idx + 1) % table->size;
+    }
+    // If table was full
+    free(copy);
+    return false;
 }

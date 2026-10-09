@@ -36,7 +36,7 @@ typedef struct {
 } SymTable;
 
 SymTable *st_create(size_t initial_size);
-bool st_insert();
+bool st_insert(SymTable *table, const char *key, SymbolType sym_type, DataType data_type);
 SymbolData *st_search(const SymTable *table, const char *key);
 bool st_delete();
 void st_destroy();
