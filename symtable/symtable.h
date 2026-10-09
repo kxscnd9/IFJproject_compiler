@@ -14,6 +14,7 @@ typedef enum { T_INT, T_FLOAT, T_STRING, T_VOID } DataType;
 
 // Symbol data stored in table
 typedef struct {
+    char *key;
     SymbolType sym_type;
     DataType data_type;
 } SymbolData;
@@ -34,7 +35,7 @@ typedef struct {
     size_t count;
 } SymTable;
 
-SymTable *st_create();
+SymTable *st_create(size_t initial_size);
 bool st_insert();
 SymbolData *st_search();
 bool st_delete();
