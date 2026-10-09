@@ -34,4 +34,10 @@ typedef struct {
     size_t count;
 } SymTable;
 
+SymTable *st_create();
+bool st_insert();
+SymbolData *st_search();
+bool st_delete();
+void st_destroy();
+
 #endif
