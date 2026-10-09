@@ -32,3 +32,28 @@ SymTable *st_create(size_t initial_size) {
     table->count = 0;
     return table;
 }
+
+//Searches fora symbol by the key, returns pointer if found
+SymbolData *st_search(const SymTable *table, const char *key) {
+    if (!table || !key){
+        return NULL;
+    }
+    size_t index = hash(key, table->size);
+    size_t steps = table->size;
+    while (steps--) {
+        const SymTableItem *item = table->items + index;
+        // Stop - found unused slot
+        if (item->state == EMPTY) {
+            break;
+        }
+        // Found
+        if (item->state == TAKEN && strcmp(item->data.key, key) == 0) {
+            return (SymbolData *)&item->data;
+        }
+        index++;
+        if (index >= table->size) {
+            index = 0;
+        }
+    }
+    return NULL;
+}
