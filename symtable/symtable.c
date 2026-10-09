@@ -1,3 +1,6 @@
+// author: Matyas Kotlan
+// Year: 2026
+// xlogin: xkotlam00
 #include <stdlib.h>
 #include <string.h>
 
