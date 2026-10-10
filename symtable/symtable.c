@@ -14,6 +14,41 @@ static size_t hash(const char *str, size_t size) {
     return h % size;
 }
 
+// Insert symbol into hash table, returns true if successful, false if table is full
+static bool place(SymTableItem *items, size_t size, char *key, SymbolType sym_type, DataType data_type) {
+    size_t idx = hash(key, size);
+    for (size_t n = 0; n < size; n++) {
+        if (items[idx].state != TAKEN) {
+            items[idx].data.key = key;
+            items[idx].data.sym_type = sym_type;
+            items[idx].data.data_type = data_type;
+            items[idx].state = TAKEN;
+            return true;
+        }
+        idx = (idx + 1) % size;
+    }
+    return false;
+}
+
+//Resize the hash table to a new size, rehashing all existing items
+static bool st_expand(SymTable *table, size_t new_size) {
+    SymTableItem *new_items = calloc(new_size, sizeof(SymTableItem));
+    if (!new_items) {
+        return false;
+    }
+    // Rehashin g all items
+    for (size_t i = 0; i < table->size; i++) {
+        SymTableItem *it = &table->items[i];
+        if (it->state == TAKEN) {
+            place(new_items, new_size, it->data.key, it->data.sym_type, it->data.data_type);
+        }
+    }
+    free(table->items);
+    table->items = new_items;
+    table->size = new_size;
+    return true;
+}
+
 // Creates new symbol table, if no size then 101
 SymTable *st_create(size_t initial_size) {
     size_t real_size = 101; // prime num - initial capacity
@@ -71,8 +106,9 @@ bool st_insert(SymTable *table, const char *key, SymbolType sym_type, DataType d
         data->data_type = data_type;
         return true;
     }
+    // Update the table size if load factor > 75%
     if ((double)(table->count + 1) / (double)table->size > 0.75){
-        // there will be resize function
+        st_expand(table, table->size * 2 + 1);
     }
     if (table->count >= table->size) {
         return false;
@@ -83,21 +119,11 @@ bool st_insert(SymTable *table, const char *key, SymbolType sym_type, DataType d
     if (!copy){
         return false;
     }
-    memcpy(copy, key, len);
-    size_t idx = hash(copy, table->size);
-    for (size_t n = 0; n < table->size; n++) {
-        if (table->items[idx].state != TAKEN) {
-            table->items[idx].data.key = copy;
-            table->items[idx].data.sym_type = sym_type;
-            table->items[idx].data.data_type = data_type;
-            table->items[idx].state = TAKEN;
-            
-            table->count++;
-            return true;
-        }
-        idx = (idx + 1) % table->size;
+    bool ok = place(table->items, table->size, copy, sym_type, data_type);
+    if (ok) {
+        table->count++;
+    } else {
+        free(copy);
     }
-    // If table was full
-    free(copy);
-    return false;
+    return ok;
 }
