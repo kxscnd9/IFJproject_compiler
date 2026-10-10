@@ -119,6 +119,7 @@ bool st_insert(SymTable *table, const char *key, SymbolType sym_type, DataType d
     if (!copy){
         return false;
     }
+    memcpy(copy, key, len);
     bool ok = place(table->items, table->size, copy, sym_type, data_type);
     if (ok) {
         table->count++;
