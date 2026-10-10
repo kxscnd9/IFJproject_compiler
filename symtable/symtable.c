@@ -5,6 +5,7 @@
 #include "symtable.h"
 #include <string.h>
 
+// DJB2 hash function
 static size_t hash(const char *str, size_t size) {
     unsigned long h = 5381;
     unsigned char c;
