@@ -35,10 +35,16 @@ typedef struct {
     size_t count;
 } SymTable;
 
+// There are more comments in the code of functions
+// Create a new symbol table with given size
 SymTable *st_create(size_t initial_size);
+// Insert new symbol into the table
 bool st_insert(SymTable *table, const char *key, SymbolType sym_type, DataType data_type);
+// Search for a symbol by key
 SymbolData *st_search(const SymTable *table, const char *key);
+// Delete a symbol by key
 bool st_delete(SymTable *table,  const char *key);
-void st_destroy();
+//Free the symbol table and its contents
+void st_destroy(SymTable *table);
 
 #endif

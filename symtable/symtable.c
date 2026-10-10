@@ -159,3 +159,17 @@ bool st_delete(SymTable *table, const char *key) {
     }
     return removed;
 }
+
+// Frees the whole symbol table and ll allocated entries
+void st_destroy(SymTable *table) {
+    if (!table) {
+        return;
+    }
+    for (size_t i = 0; i < table->size; i++){
+        if (table->items[i].state == TAKEN) {
+            free(table->items[i].data.key);
+        }
+    }
+    free(table->items);
+    free(table);
+}
