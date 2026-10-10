@@ -128,3 +128,34 @@ bool st_insert(SymTable *table, const char *key, SymbolType sym_type, DataType d
     }
     return ok;
 }
+
+// Deletes a symbol from the table by its key, return trie if found and deleted
+bool st_delete(SymTable *table, const char *key) {
+    if (!table || !key) {
+        return false;
+    }
+    // hash postion for the key
+    size_t pos = hash(key, table->size);
+    bool removed = false;
+    for (size_t i = 0; i < table->size && !removed; i++) {
+        SymTableItem *slot = &table->items[pos];
+        switch (slot->state) {
+            case EMPTY :
+                return false;
+            case TAKEN:
+                if (strcmp(slot->data.key, key) == 0) {
+                    free(slot->data.key);
+                    slot->data.key = NULL;
+                    slot->state = DELETED;
+                    table->count--;
+                    removed = true;
+                }
+                break;
+            case DELETED:
+            default:
+                break;
+        }
+        pos = (pos + 1) % table->size;
+    }
+    return removed;
+}
