@@ -49,10 +49,14 @@ enum token_types{
     TOKEN_DIVIDE,           // /
     TOKEN_EQUAL,            // ==
     TOKEN_NOT_EQUAL,        // !=
+    TOKEN_NEGATION,         // !
     TOKEN_LESS,             // <
     TOKEN_LESS_EQUAL,       // <=
     TOKEN_GREATER,          // >
     TOKEN_GREATER_EQUAL,    // >=
+    TOKEN_DOT,              // .
+    TOKEN_AT,               // @
+    TOKEN_WHITESPACE,          // whitespace
     
 };
 
@@ -69,6 +73,7 @@ enum fsm_state{
     STATE_EQUAL, // =
     STATE_DONE,
     STATE_ASSIGN,
+    STATE_SINK, // Sink state for invalid tokens
 
     // STRING MACHINE STATES
     STR1,
@@ -115,7 +120,7 @@ struct token get_next_token(struct scanner *scanner); // Get the next token from
 bool scanner_isdone(struct scanner *scanner); // Check if the scanner has reached the end of the input
 int append_char(struct token *token, char c); // Append a character to the token value
 void free_token(struct token *token); // Free the memory allocated for a token
-void internal_error(const char *message, struct token *token); // Handle internal errors
+void error(const char *message, struct token *token, int code); // Handle internal errors
 
 
 #endif

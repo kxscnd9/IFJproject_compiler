@@ -20,30 +20,29 @@
 
 static const struct keyword keywords[] = {
     {"def", TOKEN_DEF},  
-    {"string", TOKEN_STRING},
+    {"String", TOKEN_STRING},
     {"do", TOKEN_DO},
     {"then", TOKEN_THEN},
-    {"double", TOKEN_DOUBLE},
-    {"unit", TOKEN_UNIT},
+    {"Double", TOKEN_DOUBLE},
+    {"Unit", TOKEN_UNIT},
     {"else", TOKEN_ELSE},
     {"val", TOKEN_VAL},
     {"if", TOKEN_IF},
     {"var", TOKEN_VAR},
     {"import", TOKEN_IMPORT},
     {"while", TOKEN_WHILE},
-    {"int", TOKEN_INT},
+    {"Int", TOKEN_INT},
     {"return",TOKEN_RETURN}
 };
 
 
 // ERROR HANDLING
 
-void internal_error(const char *message, struct token *token)
+void error(const char *message, struct token *token, int code)
 {
-    fprintf(stderr, "[scanner] internal error: %s\n", message);
+    fprintf(stderr, "[scanner] error: %s\n", message);
     free_token(token);
-    exit(1);
-    
+    exit(code);
 }
 
 
@@ -64,7 +63,7 @@ void init_token(struct token *token)
     char *temp = malloc(token->token_capacity);
     if (temp == NULL)
     {
-        internal_error("Memory allocation failed, CODE: 99", token);
+        error("Memory allocation failed, CODE: 99", token, 99);
     }
     token->value = temp;
     token->type = TOKEN_ANY;
@@ -94,6 +93,10 @@ struct token get_next_token(struct scanner *scanner)
     {
         switch (scanner->current_state)
         {
+            case STATE_SINK:
+                
+                error("Invalid token", &token, 1);
+            
             case STATE_START:
 
                 scanner->current_char = get_next_char(scanner);
@@ -121,6 +124,16 @@ struct token get_next_token(struct scanner *scanner)
                 case '"':
                     scanner->current_state = STATE_STRING;
                     break;
+
+                case '.':
+                    set_token_null(&token, TOKEN_DOT);
+                    scanner->current_state = STATE_START;
+                    return token;
+                
+                case '@':
+                    set_token_null(&token, TOKEN_AT);
+                    scanner->current_state = STATE_START;
+                    return token;
 
                 case '+':
                     set_token_null(&token, TOKEN_PLUS);
@@ -190,6 +203,23 @@ struct token get_next_token(struct scanner *scanner)
                         scanner->current_state = STATE_START;
                         return token;
                     }
+                
+                case '!':
+                    scanner->current_char = get_next_char(scanner); 
+                    
+                    if(scanner->current_char == '=')
+                    {
+                        set_token_null(&token, TOKEN_NOT_EQUAL);
+                        scanner->current_state = STATE_START;
+                        return token;
+                    }
+
+                    else
+                    {
+                        unget_char(scanner, scanner->current_char);
+                        scanner->current_state = STATE_SINK;
+                        break;
+                    }
 
                 case '*':
                     set_token_null(&token, TOKEN_MULTIPLY)  ;
@@ -207,9 +237,10 @@ struct token get_next_token(struct scanner *scanner)
                     return token;
 
                 case ' ':
+                    set_token_null(&token, TOKEN_WHITESPACE);
                     scanner->current_state = STATE_START;
-                    break;
-                
+                    return token;
+
                 case '\n':
                     scanner->current_state = STATE_START;
                     break;
@@ -220,8 +251,7 @@ struct token get_next_token(struct scanner *scanner)
                     return token;
 
                 default:
-                    fprintf(stderr, "Unknown character: %c\n", scanner->current_char);
-                    exit(1);
+                    error("Unknown character", &token, 1);
                 }
                 
             break;
@@ -397,7 +427,6 @@ struct token get_next_token(struct scanner *scanner)
                             break;
 
                         case MULTI_END1:
-                            
                             scanner->current_char = get_next_char(scanner);
                             
                             if (scanner->current_char == '"')
@@ -433,10 +462,10 @@ struct token get_next_token(struct scanner *scanner)
                             return token;
 
                         default:
-                            internal_error("Invalid state while scanning string literal", &token);
+                            error("Invalid state while scanning string literal", &token, 1);
                     }
                 }
-                internal_error("CODE 1: Unexpected EOF while scanning string literal", &token);
+                error("CODE 1: Unexpected EOF while scanning string literal", &token, 1);
             
     
             case STATE_LINE_COMMENT:
@@ -482,16 +511,11 @@ struct token get_next_token(struct scanner *scanner)
                 }
                 if (depth != 0)
                 {
-                    internal_error("CODE 1: Block comment not closed", &token);
+                    error("CODE 1: Block comment not closed", &token, 1);
                 }
 
                 break;
 
-
-            
-            case STATE_DONE:
-                // done state
-                break;
             case STATE_NUMBER_DOT:
                 scanner->current_char = get_next_char(scanner);
                 
@@ -515,8 +539,7 @@ struct token get_next_token(struct scanner *scanner)
                 break;
             
             default:
-                fprintf(stderr, "Unknown state: %d\n", scanner->current_state);
-                exit(1);
+                error("Invalid lexeme", &token, 1);
 
         }
     
@@ -575,8 +598,7 @@ int append_char(struct token *token, char c)
         char * temp = realloc(token->value, token->token_capacity);
         if (temp == NULL)
         {
-            internal_error("Memory allocation failed, CODE: 99", token);
-            return 1;
+            error("Memory allocation failed, CODE: 99", token, 99);
         }
         else
         {
