@@ -431,6 +431,9 @@ struct token get_next_token(struct scanner *scanner)
                             scanner->current_state = STATE_START;
                             append_char(&token, '\0');
                             return token;
+
+                        default:
+                            internal_error("Invalid state while scanning string literal", &token);
                     }
                 }
                 internal_error("CODE 1: Unexpected EOF while scanning string literal", &token);
@@ -573,6 +576,7 @@ int append_char(struct token *token, char c)
         if (temp == NULL)
         {
             internal_error("Memory allocation failed, CODE: 99", token);
+            return 1;
         }
         else
         {
@@ -585,7 +589,8 @@ int append_char(struct token *token, char c)
         token->lenght++;
     }
     token->value[token->lenght] = '\0';
-
+    
+    return 0;
 }
 
 
@@ -597,4 +602,3 @@ void free_token(struct token *token)
         token->value = NULL;
     }
 }
-
