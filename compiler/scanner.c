@@ -109,8 +109,7 @@ struct token get_next_token(struct scanner *scanner)
                 
                 else if (isdigit(scanner->current_char))
                 {
-                    scanner->current_state = STATE_INT;
-                    append_char(&token, scanner->current_char);
+                    scanner->current_state = STATE_NUMBER;
                     break;
                 }
 
@@ -126,12 +125,37 @@ struct token get_next_token(struct scanner *scanner)
                     break;
 
                 case '.':
+                    append_char(&token, scanner->current_char);
+                    scanner->current_char = get_next_char(scanner);
+                    
+                    if (isdigit(scanner->current_char))
+                    {
+                        unget_char(scanner, scanner->current_char);
+                        scanner->current_state = STATE_NUMBER_DOT;
+                        break;
+                    }
+                
                     set_token_null(&token, TOKEN_DOT);
                     scanner->current_state = STATE_START;
                     return token;
                 
                 case '@':
                     set_token_null(&token, TOKEN_AT);
+                    scanner->current_state = STATE_START;
+                    return token;
+
+                case ',':
+                    set_token_null(&token, TOKEN_COMMA);
+                    scanner->current_state = STATE_START;
+                    return token;
+                
+                case ':':
+                    set_token_null(&token, TOKEN_COLON);
+                    scanner->current_state = STATE_START;
+                    return token;
+
+                case ';':
+                    set_token_null(&token, TOKEN_SEMICOLON);
                     scanner->current_state = STATE_START;
                     return token;
 
@@ -256,48 +280,109 @@ struct token get_next_token(struct scanner *scanner)
                 
             break;
         
-        case STATE_ID:
+            case STATE_ID:
 
-            while (isalnum(scanner->current_char) || scanner->current_char == '_')
-            {
-                append_char(&token, scanner->current_char);
-                scanner->current_char = get_next_char(scanner);
-            }
-
-            if (!is_keyword(&token))
-            {
-                token.type = TOKEN_ID;
-                scanner->current_state = STATE_START;
-                return token;
-            }
-            
-            scanner->current_state = STATE_START;
-            return token;
-
-        case STATE_INT:
-            
-            scanner->current_char = get_next_char(scanner);
-            
-            if (scanner->current_char == '.')
-            {
-                scanner->current_state = STATE_NUMBER_DOT;
-                append_char(&token, scanner->current_char);
-                break;
-            }
-            else if (isdigit(scanner->current_char))
+                while (isalnum(scanner->current_char) || scanner->current_char == '_')
                 {
-                    scanner->current_state = STATE_INT;
                     append_char(&token, scanner->current_char);
-                    break;
+                    scanner->current_char = get_next_char(scanner);
                 }
-                else
+
+                if (!is_keyword(&token))
                 {
-                    unget_char(scanner, scanner->current_char);
-                    token.type = TOKEN_INT;
-                    append_char(&token, '\0');
+                    token.type = TOKEN_ID;
                     scanner->current_state = STATE_START;
                     return token;
                 }
+                
+                scanner->current_state = STATE_START;
+                return token;
+
+            case STATE_NUMBER:
+                
+                scanner->current_state = START_INT;
+
+                  while (scanner->current_state != STATE_SINK &&
+                      scanner->current_state != STATE_NUMBER_DOT &&
+                      scanner->current_state != EXP_START)  
+                {
+                    switch (scanner->current_state)
+                    {
+                        case START_INT:
+                    
+                            if (scanner->current_char == '0')
+                            {
+                                scanner->current_state = ZERO_START;
+                                break;
+                            }
+
+                            scanner->current_state = INT;
+                            break;
+                            
+                        case ZERO_START:
+                            
+                            scanner->current_char = get_next_char(scanner);
+                                
+                            if (scanner->current_char != '.' && scanner->current_char != '\n')
+                            {
+                                scanner->current_state = STATE_SINK;
+                                break;
+                            }
+                                
+                            else if (scanner->current_char == '\n')
+                            {
+                                append_char(&token, '0');
+                                unget_char(scanner, scanner->current_char);
+                                token.type = TOKEN_INT_LITERAL;
+                                scanner->current_state = STATE_START;
+                                return token;
+                            }
+                            scanner->current_state = STATE_NUMBER_DOT;
+                            append_char(&token, '0');
+                            append_char(&token, '.');
+                            break;
+
+                        case INT:
+
+                            if (isdigit(scanner->current_char))
+                            {
+                                append_char(&token, scanner->current_char);
+                                scanner->current_char = get_next_char(scanner);
+                                break;
+                            }
+
+                            else if (scanner->current_char == '_')
+                            {
+                                scanner->current_char = get_next_char(scanner);
+                                break;
+                            }
+                            
+                            else if (scanner->current_char == 'e' || scanner->current_char == 'E')
+                            {
+                                append_char(&token, scanner->current_char);
+                                scanner->current_state = EXP_START;
+                                break;
+                            }
+
+                            else if (scanner->current_char == '.')
+                            {
+                                append_char(&token, scanner->current_char);
+                                scanner->current_state = STATE_NUMBER_DOT;
+                                break;
+                            }
+                            
+                            unget_char(scanner, scanner->current_char);
+                            token.type = TOKEN_INT_LITERAL;
+                            append_char(&token, '\0');
+                            scanner->current_state = STATE_START;
+                            return token;
+                            
+                        default :
+                            scanner->current_state = STATE_SINK;
+                            break;
+                    }
+                }
+                break;
             
             case STATE_EQUAL:
                 
@@ -434,7 +519,7 @@ struct token get_next_token(struct scanner *scanner)
                                 scanner->current_state = MULTI_END2;
                                 break;
                             }
-                            // appending previous "
+
                             append_char(&token, '"');
                             scanner->current_state = MULTI_BODY;
                             break;  
@@ -448,7 +533,7 @@ struct token get_next_token(struct scanner *scanner)
                                 scanner->current_state = STR_END;
                                 break;
                             }
-                            // appending previous two "
+
                             append_char(&token, '"');
                             append_char(&token, '"');
                             scanner->current_state = MULTI_BODY;
@@ -516,6 +601,95 @@ struct token get_next_token(struct scanner *scanner)
 
                 break;
 
+            case EXP_START:
+                while (scanner->current_state != STATE_SINK)
+                {
+                    scanner->current_char = get_next_char(scanner);
+                    switch(scanner->current_state)
+                    {                    
+                        case EXP_START:
+                            if (scanner->current_char != '+'  &&
+                                scanner->current_char != '-'  &&
+                                !isdigit(scanner->current_char))
+                            {
+                                scanner->current_state = STATE_SINK;
+                                break;
+                            }
+
+                            else if (scanner->current_char == '+'  || scanner->current_char == '-')
+                            {
+                                scanner->current_state = SIGN;
+                                append_char(&token, scanner->current_char);
+                                break;
+                            }
+
+                            scanner->current_state = EXP;
+                            append_char(&token, scanner->current_char);
+                            break;
+
+                        case SIGN:
+                            if (!isdigit(scanner->current_char))
+                            {
+                                scanner->current_state = STATE_SINK;
+                                break;
+                            }
+
+                            scanner->current_state = EXP;
+                            append_char(&token, scanner->current_char);
+                            break;
+                        
+                        case SUFFIX:
+                            if (isdigit(scanner->current_char))
+                            {
+                                scanner->current_state = STATE_SINK;
+                                break;
+                            }
+
+                            unget_char(scanner, scanner->current_char);
+                            scanner->current_state = EXP_END;
+                            break;
+
+                        case EXP:
+                            if (isdigit(scanner->current_char))
+                            {
+                                append_char(&token, scanner->current_char);
+                                break;
+                            }
+                            
+                            else if (scanner->current_char == '_')
+                            {
+                                scanner->current_char = get_next_char(scanner);
+                                break;
+                            }
+
+                            else if (scanner->current_char == 'd' || scanner->current_char == 'D')
+                            {
+                                scanner->current_state = SUFFIX;
+                                append_char(&token, scanner->current_char);
+                                break;
+                            }
+
+                            unget_char(scanner, scanner->current_char);
+                            scanner->current_state = EXP_END;
+                            break;
+
+                        case EXP_END:
+                            unget_char(scanner, scanner->current_char);
+                            token.type = TOKEN_DOUBLE_LITERAL;
+                            append_char(&token, '\0');
+                            scanner->current_state = STATE_START;
+                            return token;
+
+                        default :
+                            scanner->current_state = STATE_SINK;
+                            break;
+                    }
+                }
+                break;
+            
+            
+
+
             case STATE_NUMBER_DOT:
                 scanner->current_char = get_next_char(scanner);
                 
@@ -523,13 +697,27 @@ struct token get_next_token(struct scanner *scanner)
                 {
                     append_char(&token, scanner->current_char);
                     break;
+                }
 
+                else if (scanner->current_char == '-' || scanner->current_char == '+')
+                {
+                    append_char(&token, scanner->current_char);
+                    scanner->current_char = get_next_char(scanner);
+                    
+                    if (!isdigit(scanner->current_char))
+                    {
+                        scanner->current_state = STATE_SINK;
+                        break;
+                    }
+
+                    append_char(&token, scanner->current_char);
+                    break;
                 }
 
                 else
                 {
                     unget_char(scanner, scanner->current_char);
-                    token.type = TOKEN_DOUBLE;
+                    token.type = TOKEN_DOUBLE_LITERAL;
                     append_char(&token, '\0');
                     scanner->current_state = STATE_START;
                     return token;

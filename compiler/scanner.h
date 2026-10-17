@@ -41,6 +41,9 @@ enum token_types{
     TOKEN_ASSIGN,
     TOKEN_EOF,
     TOKEN_ERR,
+    TOKEN_INT_LITERAL,
+    TOKEN_DOUBLE_LITERAL,
+
 
     // Operator tokens
     TOKEN_PLUS,             // +
@@ -55,6 +58,9 @@ enum token_types{
     TOKEN_GREATER,          // >
     TOKEN_GREATER_EQUAL,    // >=
     TOKEN_DOT,              // .
+    TOKEN_COMMA,            // ,
+    TOKEN_SEMICOLON,        // ;
+    TOKEN_COLON,            // :
     TOKEN_AT,               // @
     TOKEN_WHITESPACE,          // whitespace
     
@@ -65,8 +71,9 @@ enum fsm_state{
     // SCANNER MACHINE STATES
     STATE_START,
     STATE_ID,   // Identifier or keyword
-    STATE_INT, // int or number_dot 
+    STATE_NUMBER, // int or number_dot
     STATE_NUMBER_DOT, // float or double
+    EXP,
     STATE_STRING, // Starts with " and ends with " 
     STATE_LINE_COMMENT,
     STATE_BLOCK_COMMENT,
@@ -85,6 +92,22 @@ enum fsm_state{
     MULTI_END1,
     MULTI_END2,
     STR_END,
+
+    // INT MACHINE STATES
+    START_INT,
+    ZERO_START,
+    INT,
+
+    // DOUBLE MACHINE STATES
+    START_DOUB,
+    DOUB_END,
+
+    // EXPONENT MACHINE STATES
+    EXP_START,
+    SIGN, // +, -
+    SUFFIX, // d, D
+    EXP_END,
+    
 };
 
 
