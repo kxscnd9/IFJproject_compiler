@@ -100,6 +100,7 @@ enum fsm_state{
 
     // DOUBLE MACHINE STATES
     START_DOUB,
+    DOUBLE,
     DOUB_END,
 
     // EXPONENT MACHINE STATES
