@@ -41,6 +41,9 @@ enum token_types{
     TOKEN_ASSIGN,
     TOKEN_EOF,
     TOKEN_ERR,
+    TOKEN_INT_LITERAL,
+    TOKEN_DOUBLE_LITERAL,
+
 
     // Operator tokens
     TOKEN_PLUS,             // +
@@ -49,10 +52,17 @@ enum token_types{
     TOKEN_DIVIDE,           // /
     TOKEN_EQUAL,            // ==
     TOKEN_NOT_EQUAL,        // !=
+    TOKEN_NEGATION,         // !
     TOKEN_LESS,             // <
     TOKEN_LESS_EQUAL,       // <=
     TOKEN_GREATER,          // >
     TOKEN_GREATER_EQUAL,    // >=
+    TOKEN_DOT,              // .
+    TOKEN_COMMA,            // ,
+    TOKEN_SEMICOLON,        // ;
+    TOKEN_COLON,            // :
+    TOKEN_AT,               // @
+    TOKEN_WHITESPACE,          // whitespace
     
 };
 
@@ -61,14 +71,16 @@ enum fsm_state{
     // SCANNER MACHINE STATES
     STATE_START,
     STATE_ID,   // Identifier or keyword
-    STATE_INT, // int or number_dot 
+    STATE_NUMBER, // int or number_dot
     STATE_NUMBER_DOT, // float or double
+    EXP,
     STATE_STRING, // Starts with " and ends with " 
     STATE_LINE_COMMENT,
     STATE_BLOCK_COMMENT,
     STATE_EQUAL, // =
     STATE_DONE,
     STATE_ASSIGN,
+    STATE_SINK, // Sink state for invalid tokens
 
     // STRING MACHINE STATES
     STR1,
@@ -80,6 +92,23 @@ enum fsm_state{
     MULTI_END1,
     MULTI_END2,
     STR_END,
+
+    // INT MACHINE STATES
+    START_INT,
+    ZERO_START,
+    INT,
+
+    // DOUBLE MACHINE STATES
+    START_DOUB,
+    DOUBLE,
+    DOUB_END,
+
+    // EXPONENT MACHINE STATES
+    EXP_START,
+    SIGN, // +, -
+    SUFFIX, // d, D
+    EXP_END,
+    
 };
 
 
@@ -115,7 +144,7 @@ struct token get_next_token(struct scanner *scanner); // Get the next token from
 bool scanner_isdone(struct scanner *scanner); // Check if the scanner has reached the end of the input
 int append_char(struct token *token, char c); // Append a character to the token value
 void free_token(struct token *token); // Free the memory allocated for a token
-void internal_error(const char *message, struct token *token); // Handle internal errors
+void error(const char *message, struct token *token, int code); // Handle internal errors
 
 
 #endif
