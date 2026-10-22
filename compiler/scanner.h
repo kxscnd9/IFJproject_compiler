@@ -121,7 +121,7 @@ struct scanner {
 
 struct token {
     char *value;
-    size_t lenght;
+    size_t length;
     size_t token_capacity;
     enum token_types type;
 };
