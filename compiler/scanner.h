@@ -63,6 +63,8 @@ enum token_types{
     TOKEN_COLON,            // :
     TOKEN_AT,               // @
     TOKEN_WHITESPACE,          // whitespace
+    TOKEN_NEWLINE,
+    TOKEN_INDENTATION
     
 };
 
@@ -77,6 +79,7 @@ enum fsm_state{
     STATE_STRING, // Starts with " and ends with " 
     STATE_LINE_COMMENT,
     STATE_BLOCK_COMMENT,
+    STATE_INDENTATION,
     STATE_EQUAL, // =
     STATE_DONE,
     STATE_ASSIGN,
@@ -123,6 +126,7 @@ struct token {
     char *value;
     size_t length;
     size_t token_capacity;
+    size_t indent_depth;
     enum token_types type;
 };
 
@@ -136,6 +140,7 @@ struct keyword{
 void init_scanner(struct scanner *scanner, FILE *input);
 void init_token(struct token *token);
 void set_token_null(struct token *token, enum token_types type);
+const char *token_type_to_string(enum token_types type);
 int get_next_char(struct scanner *scanner);
 bool is_keyword(struct token *token);
 void unget_char(struct scanner *scanner, int c); // Push a character back to the input stream
