@@ -59,6 +59,7 @@ void init_scanner(struct scanner *scanner, FILE *input)
 void init_token(struct token *token)
 {
     token->lenght = 0;
+    token->indent_depth = 0;
     token->token_capacity = TOKEN_INITIAL_CAPACITY;
     char *temp = malloc(token->token_capacity);
     if (temp == NULL)
@@ -74,6 +75,60 @@ void set_token_null(struct token *token, enum token_types type)
 {
     token->type = type;
     token->value = NULL;
+}
+
+
+const char *token_type_to_string(enum token_types type)
+{
+    switch (type)
+    {
+        case TOKEN_DEF: return "TOKEN_DEF";
+        case TOKEN_STRING: return "TOKEN_STRING";
+        case TOKEN_DO: return "TOKEN_DO";
+        case TOKEN_THEN: return "TOKEN_THEN";
+        case TOKEN_DOUBLE: return "TOKEN_DOUBLE";
+        case TOKEN_UNIT: return "TOKEN_UNIT";
+        case TOKEN_ELSE: return "TOKEN_ELSE";
+        case TOKEN_VAL: return "TOKEN_VAL";
+        case TOKEN_IF: return "TOKEN_IF";
+        case TOKEN_VAR: return "TOKEN_VAR";
+        case TOKEN_IMPORT: return "TOKEN_IMPORT";
+        case TOKEN_WHILE: return "TOKEN_WHILE";
+        case TOKEN_INT: return "TOKEN_INT";
+        case TOKEN_RETURN: return "TOKEN_RETURN";
+        case TOKEN_LINE_COMMENT: return "TOKEN_LINE_COMMENT";
+        case TOKEN_BLOCK_COMMENT: return "TOKEN_BLOCK_COMMENT";
+        case TOKEN_BLOCK: return "TOKEN_BLOCK";
+        case TOKEN_ID: return "TOKEN_ID";
+        case TOKEN_ANY: return "TOKEN_ANY";
+        case TOKEN_OPEN_BRACKET: return "TOKEN_OPEN_BRACKET";
+        case TOKEN_CLOSE_BRACKET: return "TOKEN_CLOSE_BRACKET";
+        case TOKEN_ASSIGN: return "TOKEN_ASSIGN";
+        case TOKEN_EOF: return "TOKEN_EOF";
+        case TOKEN_ERR: return "TOKEN_ERR";
+        case TOKEN_INT_LITERAL: return "TOKEN_INT_LITERAL";
+        case TOKEN_DOUBLE_LITERAL: return "TOKEN_DOUBLE_LITERAL";
+        case TOKEN_PLUS: return "TOKEN_PLUS";
+        case TOKEN_MINUS: return "TOKEN_MINUS";
+        case TOKEN_MULTIPLY: return "TOKEN_MULTIPLY";
+        case TOKEN_DIVIDE: return "TOKEN_DIVIDE";
+        case TOKEN_EQUAL: return "TOKEN_EQUAL";
+        case TOKEN_NOT_EQUAL: return "TOKEN_NOT_EQUAL";
+        case TOKEN_NEGATION: return "TOKEN_NEGATION";
+        case TOKEN_LESS: return "TOKEN_LESS";
+        case TOKEN_LESS_EQUAL: return "TOKEN_LESS_EQUAL";
+        case TOKEN_GREATER: return "TOKEN_GREATER";
+        case TOKEN_GREATER_EQUAL: return "TOKEN_GREATER_EQUAL";
+        case TOKEN_DOT: return "TOKEN_DOT";
+        case TOKEN_COMMA: return "TOKEN_COMMA";
+        case TOKEN_SEMICOLON: return "TOKEN_SEMICOLON";
+        case TOKEN_COLON: return "TOKEN_COLON";
+        case TOKEN_AT: return "TOKEN_AT";
+        case TOKEN_WHITESPACE: return "TOKEN_WHITESPACE";
+        case TOKEN_NEWLINE: return "TOKEN_NEWLINE";
+        case TOKEN_INDENTATION: return "TOKEN_INDENTATION";
+        default: return "TOKEN_UNKNOWN";
+    }
 }
 
 
@@ -260,14 +315,23 @@ struct token get_next_token(struct scanner *scanner)
                     scanner->current_state = STATE_START;
                     return token;
 
+                case '\n':
+                    scanner->current_char = get_next_char(scanner);
+
+                    if (scanner->current_char == ' ')
+                    {
+                        scanner->current_state = STATE_INDENTATION;
+                        break;
+                    }
+
+                    scanner->current_state = STATE_START;
+                    set_token_null(&token, TOKEN_NEWLINE);
+                    return token;
+
                 case ' ':
                     set_token_null(&token, TOKEN_WHITESPACE);
                     scanner->current_state = STATE_START;
                     return token;
-
-                case '\n':
-                    scanner->current_state = STATE_START;
-                    break;
 
                 case EOF:
                     set_token_null(&token, TOKEN_EOF);
@@ -286,6 +350,12 @@ struct token get_next_token(struct scanner *scanner)
                 {
                     append_char(&token, scanner->current_char);
                     scanner->current_char = get_next_char(scanner);
+                }
+
+                // The character that ended the identifier belongs to the next token.
+                if (scanner->current_char != EOF)
+                {
+                    unget_char(scanner, scanner->current_char);
                 }
 
                 if (!is_keyword(&token))
@@ -601,6 +671,19 @@ struct token get_next_token(struct scanner *scanner)
 
                 break;
 
+            case STATE_INDENTATION:
+
+                while (scanner->current_char == ' ')
+                {
+                    token.indent_depth++;
+                    scanner->current_char = get_next_char(scanner);
+                }
+
+                unget_char(scanner, scanner->current_char);
+                scanner->current_state = STATE_START;
+                set_token_null(&token, TOKEN_INDENTATION);
+                return token;
+
             case EXP_START:
                 while (scanner->current_state != STATE_SINK)
                 {
@@ -816,7 +899,7 @@ void unget_char(struct scanner *scanner, int c)
 
 void print_token_info(struct token *token)
 {
-    printf("Token type: %d\n", token->type);
+    printf("Token type: %s\n", token_type_to_string(token->type));
     printf("Token value: %s\n", token->value != NULL ? token->value : "NULL");
 }
 
