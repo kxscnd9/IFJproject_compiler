@@ -2,18 +2,21 @@
 file    grammar.md
 author  Petr Kolar <xkolarp00>
 date    Created : 22.10.2026
-        Last modified : 22.10.2026
+        Last modified : 28.10.2026
 brief   grammar rules specification
 ----------------------------------
 
-PROGRAM ::= PROLOGUE FUNCTION_DEFINITIONS
+PROGRAM ::= PROLOGUE_CONTENT PROLOGUE_END FUNCTION_DEFINITIONS
 
-PROLOGUE ::= TOKEN_IMPORT WHITESPACE_OPT TOKEN_ID("ifj26") WHITESPACE_OPT TOKEN_DOT WHITESPACE_OPT TOKEN_MULTIPLY WHITESPACE_OPT PROLOGUE_END
+PROLOGUE_CONTENT ::= TOKEN_IMPORT WHITESPACE_OPT TOKEN_ID("ifj26") WHITESPACE_OPT TOKEN_DOT WHITESPACE_OPT TOKEN_MULTIPLY WHITESPACE_OPT
 
 WHITESPACE_OPT ::= TOKEN_WHITESPACE WHITESPACE_OPT
                 | ε
 
+# TOKEN_INDENTATION jenom potvrzuje prechod na dalsi fyzicky radek, neznamena ze povoluje odsazene definice funkci
+
 PROLOGUE_END ::= TOKEN_NEWLINE
+                | TOKEN_INDENTATION
                 | TOKEN_EOF
 
 FUNCTION_DEFINITIONS ::= FUNCTION_DEF FUNCTION_DEFINITIONS
