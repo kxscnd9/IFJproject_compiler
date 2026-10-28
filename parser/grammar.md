@@ -144,6 +144,15 @@ RETURN_STMT ::= TOKEN_RETURN WHITESPACE_OPT RETURN_VALUE_OPT
 RETURN_VALUE_OPT ::= EXPRESSION_OR_CALL
                 | ε
 
+WHILE_STMT ::= TOKEN_WHILE WHITESPACE_OPT CONDITION WHITESPACE_OPT TOKEN_DO WHITESPACE_OPT BLOCK_BODY
+# CONDITION bude resit zase precedencni analyzator
 
-# uz u toho usinam
+# BLOCK_BODY 1 a 2 - then a else vetve, musime zas dodrzovat spravnou hodnotu odsazeni
+# ELSE_LINE_START musi mit bud stejnou hodnotu odsazeni jako if nebo neodsazene (v pripade ze if taky neni odsazene)
 
+IF_STMT ::= TOKEN_IF WHITESPACE_OPT CONDITION WHITESPACE_OPT TOKEN_THEN WHITESPACE_OPT BLOCK_BODY ELSE_PART
+
+ELSE_PART ::= ELSE_LINE_START TOKEN_ELSE WHITESPACE_OPT BLOCK_BODY
+
+ELSE_LINE_START ::= TOKEN_INDENTATION
+                | TOKEN_NEWLINE
