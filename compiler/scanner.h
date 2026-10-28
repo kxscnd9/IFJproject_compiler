@@ -43,6 +43,7 @@ enum token_types{
     TOKEN_ERR,
     TOKEN_INT_LITERAL,
     TOKEN_DOUBLE_LITERAL,
+    TOKEN_STRING_LITERAL,
 
 
     // Operator tokens
