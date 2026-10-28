@@ -631,6 +631,7 @@ struct token get_next_token(struct scanner *scanner)
                     scanner->current_char = get_next_char(scanner);
                 }
     
+                unget_char(scanner, scanner->current_char);
                 scanner->current_state = STATE_START;
                 
                 break;
