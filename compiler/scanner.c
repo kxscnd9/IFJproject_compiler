@@ -108,6 +108,7 @@ const char *token_type_to_string(enum token_types type)
         case TOKEN_ERR: return "TOKEN_ERR";
         case TOKEN_INT_LITERAL: return "TOKEN_INT_LITERAL";
         case TOKEN_DOUBLE_LITERAL: return "TOKEN_DOUBLE_LITERAL";
+        case TOKEN_STRING_LITERAL: return "TOKEN_STRING_LITERAL";
         case TOKEN_PLUS: return "TOKEN_PLUS";
         case TOKEN_MINUS: return "TOKEN_MINUS";
         case TOKEN_MULTIPLY: return "TOKEN_MULTIPLY";
@@ -325,6 +326,7 @@ struct token get_next_token(struct scanner *scanner)
                     }
 
                     scanner->current_state = STATE_START;
+                    unget_char(scanner, scanner->current_char);
                     set_token_null(&token, TOKEN_NEWLINE);
                     return token;
 
@@ -611,7 +613,7 @@ struct token get_next_token(struct scanner *scanner)
                         
                         case STR_END:
 
-                            token.type = TOKEN_STRING;
+                            token.type = TOKEN_STRING_LITERAL;
                             scanner->current_state = STATE_START;
                             append_char(&token, '\0');
                             return token;
