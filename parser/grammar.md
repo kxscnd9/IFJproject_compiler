@@ -94,8 +94,6 @@ AFTER_ARG_COMMA ::= TERM PAREN_WHITESPACE_OPT MORE_ARGUMENTS
 TERM ::= TOKEN_ID
         | LITERAL
 
-# DISCLAIMER - TOKEN_STRING_LITERAL momentalne jeste neexistuje, ale je dost vhodny ho tam pridat, takze ho zatim predpokladam, stejne tak jako existuje TOKEN_INT_LITERAL a TOKEN_DOUBLE_LITERAL
-
 LITERAL ::= NUMBER_LITERAL
         | TOKEN_MINUS PAREN_WHITESPACE_OPT NUMBER_LITERAL
         | TOKEN_STRING_LITERAL
