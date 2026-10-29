@@ -11,6 +11,7 @@
 #define SCANNER_H
 
 #include <stdio.h>
+#include <stdbool.h>
 
 enum token_types{
     
