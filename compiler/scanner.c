@@ -1046,7 +1046,7 @@ void print_token_info(struct token *token)
 
 int append_char(struct token *token, char c)
 {
-    if (token->lenght >= token->token_capacity)
+    if (token->lenght + 1 >= token->token_capacity)
     {
         token->token_capacity *= 2;
         char * temp = realloc(token->value, token->token_capacity);
