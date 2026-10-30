@@ -40,7 +40,7 @@ static const struct keyword keywords[] = {
 
 void error(const char *message, struct token *token, int code)
 {
-    fprintf(stderr, "[scanner] error: %s\n", message);
+    fprintf(stderr, "%s\n", message);
     free_token(token);
     exit(code);
 }
@@ -53,6 +53,7 @@ void init_scanner(struct scanner *scanner, FILE *input)
     scanner->current_state = STATE_START;
     scanner->input = input;
     scanner->current_char = 0;
+    scanner->parenthesis_depth = 0;
 }
 
 
@@ -127,6 +128,7 @@ const char *token_type_to_string(enum token_types type)
         case TOKEN_AT: return "TOKEN_AT";
         case TOKEN_WHITESPACE: return "TOKEN_WHITESPACE";
         case TOKEN_NEWLINE: return "TOKEN_NEWLINE";
+        case TOKEN_TAB: return "TOKEN_TAB";
         case TOKEN_INDENTATION: return "TOKEN_INDENTATION";
         default: return "TOKEN_UNKNOWN";
     }
@@ -151,7 +153,7 @@ struct token get_next_token(struct scanner *scanner)
         {
             case STATE_SINK:
                 
-                error("Invalid token", &token, 1);
+                error("[scanner] lexical error(1): Invalid token", &token, 1);
             
             case STATE_START:
 
@@ -320,16 +322,28 @@ struct token get_next_token(struct scanner *scanner)
                     return token;
 
                 case '(':
+                    scanner->parenthesis_depth++;
                     set_token_null(&token, TOKEN_OPEN_BRACKET);
                     scanner->current_state = STATE_START;
                     return token;
 
                 case ')':
+                    if (scanner->parenthesis_depth > 0)
+                    {
+                        scanner->parenthesis_depth--;
+                    }
                     set_token_null(&token, TOKEN_CLOSE_BRACKET);
                     scanner->current_state = STATE_START;
                     return token;
 
                 case '\n':
+                    if (scanner->parenthesis_depth > 0)
+                    {
+                        set_token_null(&token, TOKEN_WHITESPACE);
+                        scanner->current_state = STATE_START;
+                        return token;
+                    }
+
                     scanner->current_char = get_next_char(scanner);
 
                     if (scanner->current_char == ' ')
@@ -338,9 +352,20 @@ struct token get_next_token(struct scanner *scanner)
                         break;
                     }
 
+                    else if(scanner->current_char == '\t')
+                    {
+                        scanner->current_state = STATE_SINK;
+                        break;
+                    }
+
                     scanner->current_state = STATE_START;
                     unget_char(scanner, scanner->current_char);
                     set_token_null(&token, TOKEN_NEWLINE);
+                    return token;
+
+                case '\t':
+                    set_token_null(&token, TOKEN_TAB);
+                    scanner->current_state = STATE_START;
                     return token;
 
                 case ' ':
@@ -721,11 +746,17 @@ struct token get_next_token(struct scanner *scanner)
 
             case STATE_BLOCK_COMMENT:
                 int depth = 1;
+                bool newline = false;
                 while (scanner->current_char != EOF)
                 {
                     scanner->current_char = get_next_char(scanner);
                     
-                    if (scanner->current_char == '/')
+                    if (scanner->current_char == '\n')
+                    {
+                        newline = true;
+                    }
+
+                    else if (scanner->current_char == '/')
                     {
                         scanner->current_char = get_next_char(scanner);
                         if (scanner->current_char == '*')
@@ -733,9 +764,13 @@ struct token get_next_token(struct scanner *scanner)
                             depth ++;
                             scanner->current_char = get_next_char(scanner);
                         }
+                        else
+                        {
+                            unget_char(scanner, scanner->current_char);
+                        }
                     }
 
-                    if (scanner->current_char == '*')
+                    else if (scanner->current_char == '*')
                     {
                         scanner->current_char = get_next_char(scanner);
                         if (scanner->current_char == '/')
@@ -743,11 +778,24 @@ struct token get_next_token(struct scanner *scanner)
                             depth --;
                             
                         }
+                        else
+                        {
+                            unget_char(scanner, scanner->current_char);
+                        }
                     }
                     if (depth == 0)
                     {
+                        if (newline)
+                        {
+                            set_token_null(&token, scanner->parenthesis_depth > 0
+                                ? TOKEN_WHITESPACE
+                                : TOKEN_NEWLINE);
+                            scanner->current_state = STATE_START; 
+                            return token;   
+                        }
+                        set_token_null(&token, TOKEN_WHITESPACE);
                         scanner->current_state = STATE_START;
-                        break;
+                        return token;
                     }
                 }
                 if (depth != 0)
@@ -764,6 +812,12 @@ struct token get_next_token(struct scanner *scanner)
                 {
                     token.indent_depth++;
                     scanner->current_char = get_next_char(scanner);
+                }
+                if (scanner->current_char == '\n' || scanner->current_char == EOF)
+                {
+                    set_token_null(&token, TOKEN_NEWLINE);
+                    scanner->current_state = STATE_START;
+                    return token;
                 }
 
                 unget_char(scanner, scanner->current_char);

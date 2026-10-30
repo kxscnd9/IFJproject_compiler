@@ -66,6 +66,7 @@ enum token_types{
     TOKEN_AT,               // @
     TOKEN_WHITESPACE,          // whitespace
     TOKEN_NEWLINE,
+    TOKEN_TAB,
     TOKEN_INDENTATION
     
 };
@@ -120,6 +121,7 @@ enum fsm_state{
 struct scanner {
     int current_char; // Current character being processed
     enum fsm_state current_state; // Current state of the finite state machine
+    size_t parenthesis_depth; // Nesting depth of '(' and ')'
     FILE *input;
 };
 
