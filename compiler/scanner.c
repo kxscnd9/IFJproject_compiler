@@ -59,7 +59,7 @@ void init_scanner(struct scanner *scanner, FILE *input)
 
 void init_token(struct token *token)
 {
-    token->lenght = 0;
+    token->length = 0;
     token->indent_depth = 0;
     token->token_capacity = TOKEN_INITIAL_CAPACITY;
     char *temp = malloc(token->token_capacity);
@@ -1046,7 +1046,7 @@ void print_token_info(struct token *token)
 
 int append_char(struct token *token, char c)
 {
-    if (token->lenght + 1 >= token->token_capacity)
+    if (token->length + 1 >= token->token_capacity)
     {
         token->token_capacity *= 2;
         char * temp = realloc(token->value, token->token_capacity);
@@ -1059,12 +1059,12 @@ int append_char(struct token *token, char c)
             token->value = temp;
         }
     }
-    token->value[token->lenght] = c;
+    token->value[token->length] = c;
     if (c != '\0')
     {
-        token->lenght++;
+        token->length++;
     }
-    token->value[token->lenght] = '\0';
+    token->value[token->length] = '\0';
     
     return 0;
 }
