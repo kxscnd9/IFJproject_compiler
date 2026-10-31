@@ -107,11 +107,17 @@ bool st_insert(SymTable *table, const char *key, SymbolType sym_type, DataType d
         return false;
     }
     // Check if the key already exists, ifso update data
-    SymbolData *data = st_search(table, key);
-    if (data) {
-        data->sym_type = sym_type;
-        data->data_type = data_type;
-        return true;
+    size_t check_idx = hash(key, table->size);
+    size_t check_steps = table->size;
+    while (check_steps--) {
+        const SymTableItem *item = table->items + check_idx;
+        if (item->state == EMPTY) {
+            break;
+        }
+        if (item->state == TAKEN && strcmp(item->data.key, key) == 0) {
+            return false;
+        }
+        check_idx = (check_idx + 1) % table->size;
     }
     // Update the table size if load factor > 75%
     if ((double)(table->count + 1) / (double)table->size > 0.75){
