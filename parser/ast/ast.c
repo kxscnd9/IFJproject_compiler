@@ -6,8 +6,8 @@
  * @brief   AST node creation and destruction
  */
 
- #include "ast.h"
- #include <stdlib.h>
+#include "ast.h"
+#include <stdlib.h>
 
  ASTProgram *ast_program_create(void)
  {
@@ -56,7 +56,7 @@
     free(expression);
  }
 
- static void ast_function_clear(ASTFunction *function)
+ void ast_function_clear(ASTFunction *function)
  {
     free(function->name);
 
@@ -67,6 +67,7 @@
     free(function->params);
 
     ast_expression_destroy(function->body);
+    ast_function_init(function);
  }
 
  void ast_program_destroy(ASTProgram *program)
