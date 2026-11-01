@@ -40,7 +40,7 @@ static const struct keyword keywords[] = {
 
 void error(const char *message, struct token *token, int code)
 {
-    fprintf(stderr, "[scanner] error: %s\n", message);
+    fprintf(stderr, "%s\n", message);
     free_token(token);
     exit(code);
 }
@@ -53,6 +53,7 @@ void init_scanner(struct scanner *scanner, FILE *input)
     scanner->current_state = STATE_START;
     scanner->input = input;
     scanner->current_char = 0;
+    scanner->parenthesis_depth = 0;
 }
 
 
@@ -127,6 +128,7 @@ const char *token_type_to_string(enum token_types type)
         case TOKEN_AT: return "TOKEN_AT";
         case TOKEN_WHITESPACE: return "TOKEN_WHITESPACE";
         case TOKEN_NEWLINE: return "TOKEN_NEWLINE";
+        case TOKEN_TAB: return "TOKEN_TAB";
         case TOKEN_INDENTATION: return "TOKEN_INDENTATION";
         default: return "TOKEN_UNKNOWN";
     }
@@ -145,13 +147,13 @@ struct token get_next_token(struct scanner *scanner)
         return token;
     }
     
-    while (scanner->current_char != EOF)
+    while (scanner->current_char != EOF || scanner->current_state == STATE_SINK)
     {
         switch (scanner->current_state)
         {
             case STATE_SINK:
                 
-                error("Invalid token", &token, 1);
+                error("[scanner] lexical error(1): Invalid token", &token, 1);
             
             case STATE_START:
 
@@ -191,6 +193,7 @@ struct token get_next_token(struct scanner *scanner)
                         break;
                     }
                 
+                    unget_char(scanner, scanner->current_char);
                     set_token_null(&token, TOKEN_DOT);
                     scanner->current_state = STATE_START;
                     return token;
@@ -223,7 +226,19 @@ struct token get_next_token(struct scanner *scanner)
                 case '-':
                     set_token_null(&token, TOKEN_MINUS);
                     scanner->current_state = STATE_START;
-                    return token;                
+                    return token;
+                    
+                case '_':
+                    scanner->current_char = get_next_char(scanner);
+                    if (isalnum(scanner->current_char) || scanner->current_char == '_')
+                    {
+                        append_char(&token, '_');
+                        scanner->current_state = STATE_ID;
+                        break;
+                    }
+
+                    scanner->current_state = STATE_SINK;
+                    break;
 
                 case '/':
                     scanner->current_char = get_next_char(scanner);
@@ -307,16 +322,28 @@ struct token get_next_token(struct scanner *scanner)
                     return token;
 
                 case '(':
+                    scanner->parenthesis_depth++;
                     set_token_null(&token, TOKEN_OPEN_BRACKET);
                     scanner->current_state = STATE_START;
                     return token;
 
                 case ')':
+                    if (scanner->parenthesis_depth > 0)
+                    {
+                        scanner->parenthesis_depth--;
+                    }
                     set_token_null(&token, TOKEN_CLOSE_BRACKET);
                     scanner->current_state = STATE_START;
                     return token;
 
                 case '\n':
+                    if (scanner->parenthesis_depth > 0)
+                    {
+                        set_token_null(&token, TOKEN_WHITESPACE);
+                        scanner->current_state = STATE_START;
+                        return token;
+                    }
+
                     scanner->current_char = get_next_char(scanner);
 
                     if (scanner->current_char == ' ')
@@ -325,9 +352,20 @@ struct token get_next_token(struct scanner *scanner)
                         break;
                     }
 
+                    else if(scanner->current_char == '\t')
+                    {
+                        scanner->current_state = STATE_SINK;
+                        break;
+                    }
+
                     scanner->current_state = STATE_START;
                     unget_char(scanner, scanner->current_char);
                     set_token_null(&token, TOKEN_NEWLINE);
+                    return token;
+
+                case '\t':
+                    set_token_null(&token, TOKEN_TAB);
+                    scanner->current_state = STATE_START;
                     return token;
 
                 case ' ':
@@ -341,7 +379,8 @@ struct token get_next_token(struct scanner *scanner)
                     return token;
 
                 default:
-                    error("Unknown character", &token, 1);
+                    scanner->current_state = STATE_SINK;
+                    break;
                 }
                 
             break;
@@ -394,25 +433,44 @@ struct token get_next_token(struct scanner *scanner)
                         case ZERO_START:
                             
                             scanner->current_char = get_next_char(scanner);
-                                
-                            if (scanner->current_char != '.' && scanner->current_char != '\n')
+
+                            if (scanner->current_char == '.')
+                            {
+                                scanner->current_state = STATE_NUMBER_DOT;
+                                append_char(&token, '0');
+                                append_char(&token, '.');
+                                break;
+                            }
+
+                            if (scanner->current_char == 'e' || scanner->current_char == 'E')
+                            {
+                                append_char(&token, '0');
+                                append_char(&token, scanner->current_char);
+                                scanner->current_state = EXP_START;
+                                break;
+                            }
+
+                            if (isdigit(scanner->current_char))
                             {
                                 scanner->current_state = STATE_SINK;
                                 break;
                             }
-                                
-                            else if (scanner->current_char == '\n')
+
+                            if (isalpha(scanner->current_char) &&
+                                scanner->current_char != 'd' && scanner->current_char != 'D')
                             {
-                                append_char(&token, '0');
-                                unget_char(scanner, scanner->current_char);
-                                token.type = TOKEN_INT_LITERAL;
-                                scanner->current_state = STATE_START;
-                                return token;
+                                scanner->current_state = STATE_SINK;
+                                break;
                             }
-                            scanner->current_state = STATE_NUMBER_DOT;
+
                             append_char(&token, '0');
-                            append_char(&token, '.');
-                            break;
+                            if (scanner->current_char != EOF)
+                            
+                            unget_char(scanner, scanner->current_char);
+
+                            token.type = TOKEN_INT_LITERAL;
+                            scanner->current_state = STATE_START;
+                            return token;
 
                         case INT:
 
@@ -426,6 +484,10 @@ struct token get_next_token(struct scanner *scanner)
                             else if (scanner->current_char == '_')
                             {
                                 scanner->current_char = get_next_char(scanner);
+                                if (!isdigit(scanner->current_char))
+                                {
+                                    scanner->current_state = STATE_SINK;
+                                }
                                 break;
                             }
                             
@@ -506,14 +568,31 @@ struct token get_next_token(struct scanner *scanner)
                                 scanner->current_state = MULTI_STR;
                                 break;
                             }
+                            
+                            if (scanner->current_char == EOF)
+                            {
+                                token.type = TOKEN_STRING_LITERAL;
+                                scanner->current_state = STATE_START;
+                                return token;
+                            }
+                            
+                            unget_char(scanner, scanner->current_char);
                             scanner->current_state = STR_END;
                             break;
 
                         case BODY:
                             
-                            while (scanner->current_char != '"')
+                            while (scanner->current_char != '"' && 
+                                   scanner->current_state != STATE_SINK)
                             {
-                                if (scanner->current_char == '\\')
+                                
+                                if (scanner->current_char == '\n' || scanner->current_char == EOF)
+                                {
+                                    scanner->current_state = STATE_SINK;
+                                    break;
+                                }
+                                
+                                else if (scanner->current_char == '\\')
                                 {
                                     scanner->current_state = BACKSLASH;
                                     break;
@@ -522,7 +601,8 @@ struct token get_next_token(struct scanner *scanner)
                                 append_char(&token, scanner->current_char);
                                 scanner->current_char = get_next_char(scanner);
                             }
-                            if (scanner->current_state != BACKSLASH)
+                            if (scanner->current_state != BACKSLASH &&
+                                scanner->current_state != STATE_SINK)
                             {
                                 scanner->current_state = STR_END;
                             }
@@ -537,6 +617,9 @@ struct token get_next_token(struct scanner *scanner)
                                 case 'n':
                                     append_char(&token, '\n');
                                     break;
+                                case 'r':
+                                    append_char(&token, '\r');
+                                    break;
                                 case 't':
                                     append_char(&token, '\t');
                                     break;
@@ -547,8 +630,13 @@ struct token get_next_token(struct scanner *scanner)
                                     append_char(&token, '"');
                                     break;
                                 default:
-                                    append_char(&token, '\\');
-                                    append_char(&token, scanner->current_char);
+                                    scanner->current_state = STATE_SINK;
+                                    break;
+                            }
+
+                            if (scanner->current_state == STATE_SINK)
+                            {
+                                break;
                             }
                             
                             scanner->current_state = BODY;
@@ -574,13 +662,21 @@ struct token get_next_token(struct scanner *scanner)
 
                         case MULTI_BODY:
                             
-                            while (scanner->current_char != '"')
+                            while (scanner->current_char != '"' && 
+                                   scanner->current_state != STATE_SINK)
                             {
+                                if (scanner->current_char == EOF)
+                                {
+                                    scanner->current_state = STATE_SINK;
+                                }
                                 append_char(&token, scanner->current_char);
                                 scanner->current_char = get_next_char(scanner);
                             }
                             
-                            scanner->current_state = MULTI_END1;
+                            if (scanner->current_state != STATE_SINK)
+                            {
+                                scanner->current_state = MULTI_END1;
+                            }
                             break;
 
                         case MULTI_END1:
@@ -619,14 +715,26 @@ struct token get_next_token(struct scanner *scanner)
                             return token;
 
                         default:
-                            error("Invalid state while scanning string literal", &token, 1);
+                            scanner->current_state = STATE_SINK;
+                    }
+
+                    if (scanner->current_state == STATE_SINK)
+                    {
+                        break;
                     }
                 }
-                error("CODE 1: Unexpected EOF while scanning string literal", &token, 1);
+
+                if (scanner->current_state == STATE_SINK)
+                {
+                    break;
+                }
+                scanner->current_state = STATE_SINK;
+                break;
             
     
             case STATE_LINE_COMMENT:
-                while (scanner->current_char != '\n' && scanner->current_char != EOF)
+                while (scanner->current_char != '\n' && 
+                       scanner->current_char != EOF)
                 {
                     scanner->current_char = get_next_char(scanner);
                 }
@@ -638,11 +746,17 @@ struct token get_next_token(struct scanner *scanner)
 
             case STATE_BLOCK_COMMENT:
                 int depth = 1;
+                bool newline = false;
                 while (scanner->current_char != EOF)
                 {
                     scanner->current_char = get_next_char(scanner);
                     
-                    if (scanner->current_char == '/')
+                    if (scanner->current_char == '\n')
+                    {
+                        newline = true;
+                    }
+
+                    else if (scanner->current_char == '/')
                     {
                         scanner->current_char = get_next_char(scanner);
                         if (scanner->current_char == '*')
@@ -650,9 +764,13 @@ struct token get_next_token(struct scanner *scanner)
                             depth ++;
                             scanner->current_char = get_next_char(scanner);
                         }
+                        else
+                        {
+                            unget_char(scanner, scanner->current_char);
+                        }
                     }
 
-                    if (scanner->current_char == '*')
+                    else if (scanner->current_char == '*')
                     {
                         scanner->current_char = get_next_char(scanner);
                         if (scanner->current_char == '/')
@@ -660,16 +778,30 @@ struct token get_next_token(struct scanner *scanner)
                             depth --;
                             
                         }
+                        else
+                        {
+                            unget_char(scanner, scanner->current_char);
+                        }
                     }
                     if (depth == 0)
                     {
+                        if (newline)
+                        {
+                            set_token_null(&token, scanner->parenthesis_depth > 0
+                                ? TOKEN_WHITESPACE
+                                : TOKEN_NEWLINE);
+                            scanner->current_state = STATE_START; 
+                            return token;   
+                        }
+                        set_token_null(&token, TOKEN_WHITESPACE);
                         scanner->current_state = STATE_START;
-                        break;
+                        return token;
                     }
                 }
                 if (depth != 0)
                 {
-                    error("CODE 1: Block comment not closed", &token, 1);
+                    scanner->current_state = STATE_SINK;
+                    break;
                 }
 
                 break;
@@ -680,6 +812,12 @@ struct token get_next_token(struct scanner *scanner)
                 {
                     token.indent_depth++;
                     scanner->current_char = get_next_char(scanner);
+                }
+                if (scanner->current_char == '\n' || scanner->current_char == EOF)
+                {
+                    set_token_null(&token, TOKEN_NEWLINE);
+                    scanner->current_state = STATE_START;
+                    return token;
                 }
 
                 unget_char(scanner, scanner->current_char);
@@ -744,14 +882,13 @@ struct token get_next_token(struct scanner *scanner)
                             
                             else if (scanner->current_char == '_')
                             {
-                                scanner->current_char = get_next_char(scanner);
+                                scanner->current_state = STATE_SINK;
                                 break;
                             }
 
                             else if (scanner->current_char == 'd' || scanner->current_char == 'D')
                             {
                                 scanner->current_state = SUFFIX;
-                                append_char(&token, scanner->current_char);
                                 break;
                             }
 
@@ -808,14 +945,13 @@ struct token get_next_token(struct scanner *scanner)
 
                             else if (scanner->current_char == '_')
                             {
-                                scanner->current_char = get_next_char(scanner);
+                                scanner->current_state = STATE_SINK;
                                 break;
                             }
 
                             else if (scanner->current_char == 'd' || scanner->current_char == 'D')
                             {
                                 scanner->current_state = SUFFIX;
-                                append_char(&token, scanner->current_char);
                                 break;
                             }
 
@@ -858,6 +994,7 @@ struct token get_next_token(struct scanner *scanner)
 
             default:
                 scanner->current_state = STATE_SINK;
+                break;
         }
     
     }
@@ -909,7 +1046,7 @@ void print_token_info(struct token *token)
 
 int append_char(struct token *token, char c)
 {
-    if (token->length >= token->token_capacity)
+    if (token->length + 1 >= token->token_capacity)
     {
         token->token_capacity *= 2;
         char * temp = realloc(token->value, token->token_capacity);
