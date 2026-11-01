@@ -62,5 +62,6 @@ ASTProgram *ast_program_create(void);
 ASTExpression *ast_expression_create_unit(void);
 void ast_program_destroy (ASTProgram *program);
 void ast_function_init (ASTFunction *function);
+void ast_function_clear(ASTFunction *function);
 
 #endif

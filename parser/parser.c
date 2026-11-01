@@ -51,7 +51,7 @@ static void parser_cleanup(Parser *parser)
 static int parser_expect(Parser *parser, enum token_types expected)
 {
     if (parser->current.type != expected) {
-        fprintf(stderr, "[PARSER]\nExpected token [%d], got [%d].\n", (int) expected, (int) parser->current.type);
+        fprintf(stderr, "\n[PARSER]\nExpected token [%d], got [%d].\n", (int) expected, (int) parser->current.type);
         return 2;
     }
 
@@ -66,20 +66,22 @@ static void parser_skip_whitespace(Parser *parser)
     }
 }
 
+// check for whether identifier name matches expected text
+
 static int parser_expect_identifier(Parser *parser, const char *expected_text)
 {
     if (parser->current.type != TOKEN_ID) {
-        fprintf(stderr, "[PARSER]\nExpected an identifier.\n");
+        fprintf(stderr, "\n[PARSER]\nExpected an identifier.\n");
         return 2;
     }
 
     if (parser->current.value == NULL) {
-        fprintf(stderr, "[PARSER]\nIdentifier contains no text.\n");
+        fprintf(stderr, "\n[PARSER]\nIdentifier contains no text.\n");
         return 99;
     }
 
     if(strcmp(parser->current.value, expected_text) != 0) {
-        fprintf(stderr, "[PARSER]\nExpected identifier [%s], got [%s].\n", expected_text, parser->current.value);
+        fprintf(stderr, "\n[PARSER]\nExpected identifier [%s], got [%s].\n", expected_text, parser->current.value);
         return 2;
     }
 
@@ -87,7 +89,7 @@ static int parser_expect_identifier(Parser *parser, const char *expected_text)
     return 0;
 }
 
-// Prologue parsing
+// prologue parsing
 
 static int parser_parse_prologue_content(Parser *parser)
 {
@@ -122,14 +124,14 @@ static int parser_parse_prologue_content(Parser *parser)
     if (parser->current.type != TOKEN_NEWLINE &&
         parser->current.type != TOKEN_INDENTATION &&
         parser->current.type != TOKEN_EOF) {
-            fprintf(stderr, "[PARSER]\nExpected end of line / file after prologue.\n");
+            fprintf(stderr, "\n[PARSER]\nExpected end of line / file after prologue.\n");
             return 2;
         }
     
     return 0;
 }
 
-// Type parsing
+// type parsing
 
 static int parser_parse_type(Parser *parser, ASTType *out_type)
 {
@@ -149,7 +151,7 @@ static int parser_parse_type(Parser *parser, ASTType *out_type)
             parsed_type = AST_TYPE_UNIT;
             break;
         default:
-            fprintf(stderr, "[PARSER]\nExpected a type.\n");
+            fprintf(stderr, "\n[PARSER]\nExpected a type.\n");
             return 2;
     }
 
@@ -158,7 +160,7 @@ static int parser_parse_type(Parser *parser, ASTType *out_type)
     return 0;
 }
 
-// Optional return type parsing
+// optional return type parsing
 
 static int parser_parse_return_type_opt(Parser *parser, ASTFunction *function)
 {
@@ -186,5 +188,253 @@ static int parser_parse_return_type_opt(Parser *parser, ASTFunction *function)
     return 0;
 }
 
+// identifier work - saving id name
+
+static int parser_take_identifier (Parser *parser, char **out_name)
+{
+    *out_name = NULL;
+
+    if (parser->current.type != TOKEN_ID) {
+        fprintf(stderr, "\n[PARSER]\nExpected an identifier.\n");
+        return 2;
+    }
+
+    if (parser->current.value == NULL) {
+        fprintf(stderr,  "\n[PARSER]\nIdentifier contains no text.\n");
+        return 99;
+    }
+
+    size_t length = (size_t) strlen(parser->current.value);
+    char *copy = malloc(length + 1);
+    if (copy == NULL) {
+        fprintf(stderr, "\n[PARSER]\nUnable to allocate identifier text.\n");
+        return 99;
+    }
+
+    memcpy(copy, parser->current.value, length + 1);
+    *out_name = copy;
+    parser_advance(parser);
+
+    return 0;
+}
+
+static int parser_skip_param_space (Parser *parser, bool *out_had_newline)
+{
+    bool had_newline = false;
+    int indent = 0;
+
+    while (true) {
+        switch (parser->current.type) {
+            case TOKEN_WHITESPACE:
+            case TOKEN_TAB:
+                parser_advance(parser);
+                break;
+
+            case TOKEN_NEWLINE:
+                had_newline = true;
+                indent = 0;
+                parser_advance(parser);
+                break;
+
+            case TOKEN_INDENTATION:
+                had_newline = true;
+                indent = parser->current.indent_depth;
+                parser_advance(parser);
+                break;
+
+            default:
+                *out_had_newline = had_newline;
+
+                if (had_newline && parser->current.type != TOKEN_EOF && indent == 0) {
+                    fprintf(stderr, "\n[PARSER]\nParameter followup must be indented.\n");
+                    return 2;
+                }
+                return 0;
+        }
+    }
+}
+
+// single parameter parsing
+
+static int parser_parse_parameter (Parser *parser, ASTParameter *out_parameter)
+{
+    char *name = NULL;
+    ASTType type;
+    bool had_newline;
+    int result;
+
+    result = parser_take_identifier(parser, &name);
+    if (result != 0) {
+        free(name);
+        return result;
+    }
+
+    result = parser_skip_param_space(parser, &had_newline);
+    if (result != 0) {
+        free(name);
+        return result;
+    }
+
+    result = parser_expect(parser, TOKEN_COLON);
+    if (result != 0) {
+        free(name);
+        return result;
+    }
+
+    result = parser_skip_param_space(parser, &had_newline);
+    if (result != 0) {
+        free(name);
+        return result;
+    }
+
+    result = parser_parse_type(parser, &type);
+    if (result != 0) {
+        free(name);
+        return result;
+    }
+
+    out_parameter->name = name;
+    out_parameter->type = type;
+
+    return 0;
+}
+
+// whole param list parsing
+
+static int parser_parse_param_list (Parser *parser, ASTFunction *function)
+{
+    bool had_newline;
+    int result = parser_skip_param_space(parser, &had_newline);
+
+    if (result != 0) {
+        return result;
+    }
+
+    if (parser->current.type == TOKEN_CLOSE_BRACKET) {
+        return 0;
+    }
+
+    while (true) {
+        ASTParameter parameter = {.name = NULL, .type = AST_TYPE_UNIT};
+
+        result = parser_parse_parameter(parser, &parameter);
+        if (result != 0) {
+            return result;
+        }
+
+        if (function->param_count == INT_MAX) {
+            free(parameter.name);
+            return 99;
+        }
+
+        int new_count = function->param_count + 1;
+
+        if (new_count > SIZE_MAX / sizeof(*function->params)) {
+            free(parameter.name);
+            return 99;
+        }
+
+        ASTParameter *new_params = realloc(function->params, new_count * sizeof(*function->params));
+
+        if (new_params == NULL) {
+            free(parameter.name);
+            fprintf(stderr, "\n[PARSER]\nUnable to allocate memory for params.\n");
+            return 99;
+        }
+
+        function->params = new_params;
+        function->params[function->param_count] = parameter;
+        function->param_count++;
+
+        result = parser_skip_param_space(parser, &had_newline);
+        if (result != 0) {
+            return result;
+        }
+        
+        if (parser->current.type == TOKEN_CLOSE_BRACKET) {
+            return 0;
+        }
+
+        result = parser_expect(parser, TOKEN_COMMA);
+        if (result != 0) {
+            return result;
+        }
+
+        result = parser_skip_param_space(parser, &had_newline);
+        if (result != 0) {
+            return result;
+        }
+
+        if (parser->current.type == TOKEN_CLOSE_BRACKET) {
+            if (!had_newline) {
+                fprintf(stderr, "\n[PARSER]\nTrailing comma requires a newline.\n");
+                return 2;
+            }
+
+            return 0;
+        }
+    }
+}
+
+// function header parsing
+
+static int parser_parse_function_header (Parser *parser, ASTFunction *out_function)
+{
+    ASTFunction function;
+    ast_function_init(&function);
+
+    int result = parser_expect(parser, TOKEN_DEF);
+    if (result != 0) {
+        ast_function_clear(&function);
+        return result;
+    }
+
+    parser_skip_whitespace(parser);
+
+    result = parser_take_identifier(parser, &function.name);
+    if (result != 0) {
+        ast_function_clear(&function);
+        return result;
+    }
+
+    parser_skip_whitespace(parser);
+
+    result = parser_expect(parser, TOKEN_OPEN_BRACKET);
+    if (result != 0) {
+        ast_function_clear(&function);
+        return result;
+    }
+
+    result = parser_parse_param_list(parser, &function);
+    if (result != 0) {
+        ast_function_clear(&function);
+        return result;
+    }
+
+    result = parser_expect(parser, TOKEN_CLOSE_BRACKET);
+    if (result != 0) {
+        ast_function_clear(&function);
+        return result;
+    }
+
+    parser_skip_whitespace(parser);
+
+    result = parser_parse_return_type_opt(parser, &function);
+    if (result != 0) {
+        ast_function_clear(&function);
+        return result;
+    }
+
+    result = parser_expect(parser, TOKEN_ASSIGN);
+    if (result != 0) {
+        ast_function_clear(&function);
+        return result;
+    }
+
+    parser_skip_whitespace(parser);
+
+    *out_function = function;
+    return 0;
+}
 
 
