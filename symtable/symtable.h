@@ -29,10 +29,12 @@ typedef struct {
 } SymTableItem;
 
 // Symbol table structure
-typedef struct {
+typedef struct SymTable {
     SymTableItem *items;
     size_t size;
     size_t count;
+    struct SymTable *parent; // pointer to parent
+    int depth; // depth of the table
 } SymTable;
 
 // There are more comments in the code of functions

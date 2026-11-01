@@ -67,6 +67,8 @@ SymTable *st_create(size_t initial_size) {
     }
     table->size = real_size;
     table->count = 0;
+    table->parent = NULL; // Initialize pointer parent
+    table->depth = 0;   // Initialize depth
     return table;
 }
 
@@ -75,22 +77,26 @@ SymbolData *st_search(const SymTable *table, const char *key) {
     if (!table || !key){
         return NULL;
     }
-    size_t index = hash(key, table->size);
-    size_t steps = table->size;
-    while (steps--) {
-        const SymTableItem *item = table->items + index;
-        // Stop - found unused slot
-        if (item->state == EMPTY) {
-            break;
+    const SymTable *current = table;
+    while (current) {
+        size_t index = hash(key, current->size);
+        size_t steps = current->size;
+        while (steps--) {
+            const SymTableItem *item = current->items + index;
+            // Stop - found unused slot
+            if (item->state == EMPTY) {
+                break;
+            }
+            // Found
+            if (item->state == TAKEN && strcmp(item->data.key, key) == 0) {
+                return (SymbolData *)&item->data;
+            }
+            index++;
+            if (index >= current->size) {
+                index = 0;
+            }
         }
-        // Found
-        if (item->state == TAKEN && strcmp(item->data.key, key) == 0) {
-            return (SymbolData *)&item->data;
-        }
-        index++;
-        if (index >= table->size) {
-            index = 0;
-        }
+        current = current->parent;
     }
     return NULL;
 }
@@ -101,11 +107,17 @@ bool st_insert(SymTable *table, const char *key, SymbolType sym_type, DataType d
         return false;
     }
     // Check if the key already exists, ifso update data
-    SymbolData *data = st_search(table, key);
-    if (data) {
-        data->sym_type = sym_type;
-        data->data_type = data_type;
-        return true;
+    size_t check_idx = hash(key, table->size);
+    size_t check_steps = table->size;
+    while (check_steps--) {
+        const SymTableItem *item = table->items + check_idx;
+        if (item->state == EMPTY) {
+            break;
+        }
+        if (item->state == TAKEN && strcmp(item->data.key, key) == 0) {
+            return false;
+        }
+        check_idx = (check_idx + 1) % table->size;
     }
     // Update the table size if load factor > 75%
     if ((double)(table->count + 1) / (double)table->size > 0.75){
