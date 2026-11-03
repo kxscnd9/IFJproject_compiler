@@ -2,12 +2,12 @@
  * @file    parser.c
  * @author  Petr Kolar <xkolarp00>
  * @date    Created : 22.10.2026
- *          Last modified : 28.10.2026
+ *          Last modified : 3.11.2026
  * @brief   AST construction, syntax analysis implementation
  */
 
 #include "parser.h"
-#include "../compiler/scanner.h"
+#include "expression.h"
 #include "ast/ast.h"
 
 #include <stdio.h>
@@ -16,12 +16,7 @@
 #include <limits.h>
 #include <stdint.h>
 
-typedef struct {
-    struct scanner *scanner;
-    struct token current;
-} Parser;
-
-static void parser_advance(Parser *parser)
+void parser_advance(Parser *parser)
 {
     free_token(&parser->current);
 
@@ -61,7 +56,14 @@ static int parser_expect(Parser *parser, enum token_types expected)
 
 static void parser_skip_whitespace(Parser *parser)
 {
-    while (parser->current.type == TOKEN_WHITESPACE) {
+    while (parser->current.type == TOKEN_WHITESPACE || parser->current.type == TOKEN_TAB) {
+        parser_advance(parser);
+    }
+}
+
+static void parser_skip_top_level_space(Parser *parser)
+{
+    while (parser->current.type == TOKEN_WHITESPACE || parser->current.type == TOKEN_TAB || parser->current.type == TOKEN_NEWLINE) {
         parser_advance(parser);
     }
 }
@@ -436,5 +438,95 @@ static int parser_parse_function_header (Parser *parser, ASTFunction *out_functi
     *out_function = function;
     return 0;
 }
+
+static int parser_parse_main_annotation_opt (Parser *parser, bool *out_is_main)
+{
+    *out_is_main = false;
+
+    if (parser->current.type != TOKEN_AT) {
+        return 0;
+    }
+
+    parser_advance(parser);
+
+    int result = parser_expect_identifier(parser, "main");
+    if (result != 0) {
+        return result;
+    }
+
+    *out_is_main = true;
+
+    parser_skip_whitespace(parser);
+
+    if (parser->current.type == TOKEN_NEWLINE) {
+        parser_advance(parser);
+        parser_skip_top_level_space(parser);
+    }
+
+    return 0;
+}
+
+static int parser_parse_unit_body (Parser *parser, ASTExpression **out_body)
+{
+    *out_body = NULL;
+
+    int result = parser_expect(parser, TOKEN_OPEN_BRACKET);
+    if (result != 0) {
+        return result;
+    }
+
+    parser_skip_whitespace(parser);
+
+    result = parser_expect(parser, TOKEN_CLOSE_BRACKET);
+    if (result != 0) {
+        return result;
+    }
+
+    parser_skip_whitespace(parser);
+
+    if (parser->current.type != TOKEN_NEWLINE && parser->current.type != TOKEN_EOF) {
+        fprintf(stderr, "\n[PARSER]\nExpected end of line / file after Unit body.\n");
+        return 2;
+    }
+
+    ASTExpression *body = ast_expression_create_unit();
+    if (body == NULL) {
+        fprintf(stderr, "\n[PARSER]\nUnable to allocate Unit expression.\n");
+        return 99;
+    }
+
+    *out_body = body;
+    return 0;
+}
+
+static int parser_parse_function (Parser *parser, ASTFunction *out_function)
+{
+    bool is_main = false;
+
+    int result = parser_parse_main_annotation_opt(parser, &is_main);
+    if (result != 0) {
+        return result;
+    }
+
+    ASTFunction function;
+
+    result = parser_parse_function_header(parser, &function);
+    if (result != 0) {
+        return result;
+    }
+
+    function.is_main = is_main;
+
+    result = parser_parse_unit_body(parser, &function.body);
+    if (result != 0) {
+        ast_function_clear(&function);
+        return result;
+    }
+
+    *out_function = function;
+    return 0;
+}
+
+
 
 
