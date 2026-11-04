@@ -10,6 +10,7 @@
 
 #include <stdint.h>
 #include <stdlib.h>
+#include <limits.h>
 
 typedef enum {
     PREC_PLUS,
@@ -295,3 +296,246 @@ static int expression_reduce_operand(ExpressionStack *stack)
     return 0;
 }
 
+static int expression_create_int_operand (const struct token *token, ASTExpression **out_expression)
+{
+    *out_expression = NULL;
+
+    if (token->type != TOKEN_INT_LITERAL) {
+        return 2;
+    }
+    
+    if (token->value == NULL) {
+        return 99;
+    }
+
+    int value = 0;
+    bool had_digit = false;
+
+    for (const char *p = token->value; *p != '\0'; p++) {
+        if (*p == '_') {
+            continue;
+        }
+
+        if (*p < '0' || *p > '9') {
+            return 2;
+        }
+
+        int digit = *p - '0';
+        if (value > (INT_MAX - digit) / 10) {
+            return 2;
+        }
+
+        value = value * 10 + digit;
+        had_digit = true;
+    }
+
+    if (!had_digit) {
+        return 2;
+    }
+
+    ASTExpression *expression = ast_expression_create_int(value);
+    if (expression == NULL) {
+        return 99;
+    }
+
+    *out_expression = expression;
+    return 0;
+}
+
+static bool expression_is_end (enum token_types token_type)
+{
+    switch (token_type) {
+        case TOKEN_NEWLINE:
+        case TOKEN_INDENTATION:
+        case TOKEN_SEMICOLON:
+        case TOKEN_EOF:
+            return true;
+        default:
+            return false;
+    }
+}
+
+static int expression_reduce (ExpressionStack *stack)
+{
+    size_t marker_index = stack->count;
+    bool found_marker = false;
+
+    while (marker_index > 0) {
+        marker_index--;
+
+        if (stack->items[marker_index].kind == EXPR_ITEM_MARKER) {
+            found_marker = true;
+            break;
+        }
+    }
+
+    if (!found_marker) {
+        return 2;
+    }
+
+    size_t handle_length = stack->count - marker_index - 1;
+
+    if (handle_length == 1) {
+        return expression_reduce_operand(stack);
+    }
+
+    if (handle_length != 3) {
+        return 2;
+    }
+
+    ExpressionStackItem *left = &stack->items[marker_index + 1];
+    ExpressionStackItem *operator_item = &stack->items[marker_index + 2];
+    ExpressionStackItem *right = &stack->items[marker_index + 3];
+
+    if (left->kind != EXPR_ITEM_EXPRESSION || operator_item->kind != EXPR_ITEM_TERMINAL || right->kind != EXPR_ITEM_EXPRESSION) {
+        return 2;
+    }
+
+    if (left->expression == NULL || right->expression == NULL) {
+        return 99;
+    }
+
+    ASTOperator op;
+
+    switch (operator_item->terminal) {
+        case PREC_PLUS:
+            op = AST_OP_ADD;
+            break;
+
+        case PREC_MULTIPLY:
+            op = AST_OP_MULTIPLY;
+            break;
+
+        default:
+            return 2;
+    }
+
+    ASTExpression *parent = ast_expression_create_binary(op, left->expression, right->expression);
+    if (parent == NULL) {
+        return 99;
+    }
+
+    size_t old_count = stack->count;
+
+    stack->items[marker_index] = (ExpressionStackItem) {.kind = EXPR_ITEM_EXPRESSION, .terminal = PREC_TERMINAL_COUNT, .expression = parent};
+    
+    for (size_t i = marker_index + 1; i < old_count; i++) {
+        stack->items[i] = (ExpressionStackItem) {.kind = EXPR_ITEM_MARKER, .terminal = PREC_TERMINAL_COUNT, .expression = NULL};
+    }
+
+    stack->count = marker_index + 1;
+
+    return 0;
+}
+
+int expression_parse (Parser *parser, ASTExpression **out_expression)
+{
+    *out_expression = NULL;
+
+    ExpressionStack stack;
+    int result = expression_stack_start(&stack);
+    if (result != 0) {
+        return result;
+    }
+
+    bool expect_operand = true;
+
+    while (true) {
+        while (parser->current.type == TOKEN_WHITESPACE || parser->current.type == TOKEN_TAB) {
+            parser_advance(parser);
+        }
+
+        bool at_end = expression_is_end(parser->current.type);
+        PrecedenceTerminal input_terminal;
+
+        if (at_end) {
+            if (expect_operand) {
+                return 2;
+                break;
+            }
+            
+            input_terminal = PREC_END;
+        } else {
+            if (parser->current.type != TOKEN_INT_LITERAL && parser->current.type != TOKEN_PLUS && parser->current.type != TOKEN_MULTIPLY) {
+                result = 2;
+                break;
+            }
+
+            if (!expression_token_to_terminal(parser->current.type, expect_operand, &input_terminal)) {
+                result = 2;
+                break;
+            }
+
+            if (expect_operand && input_terminal != PREC_OPERAND) {
+                return 2;
+                break;
+            }
+
+            if (!expect_operand && input_terminal == PREC_OPERAND) {
+                return 2;
+                break;
+            }
+        }
+
+        if (at_end && stack.count == 2 && stack.items[0].kind == EXPR_ITEM_TERMINAL && stack.items[0].terminal == PREC_END &&
+            stack.items[1].kind == EXPR_ITEM_EXPRESSION) {
+            
+            if (stack.items[1].expression == NULL) {
+                result = 99;
+                break;
+            }
+
+            *out_expression = stack.items[1].expression;
+            stack.items[1].expression = NULL;
+
+            result = 0;
+            break;
+        }
+
+        size_t terminal_index;
+
+        if (!expression_stack_top_terminal(&stack, &terminal_index)) {
+            result = 99;
+            break;
+        }
+
+        PrecedenceTerminal stack_terminal = stack.items[terminal_index].terminal;
+        PrecedenceRelation relation = precedence_table[stack_terminal][input_terminal];
+
+        if (relation == PREC_REL_GREATER) {
+            result = expression_reduce(&stack);
+
+            if (result != 0) {
+                break;
+            }
+
+            continue;
+        }
+
+        if (relation != PREC_REL_LESS) {
+            result = 2;
+            break;
+        }
+
+        ExpressionStackItem item = {.kind = EXPR_ITEM_TERMINAL, .terminal = input_terminal, .expression = NULL};
+
+        if (input_terminal == PREC_OPERAND) {
+            result = expression_create_int_operand(&parser->current, &item.expression);
+            if (result != 0) {
+                break;
+            }
+        }
+
+        result = expression_stack_insert_marker(&stack);
+        if (result != 0) {
+            ast_expression_destroy(item.expression);
+            break;
+        }
+
+        expect_operand = input_terminal != PREC_OPERAND;
+        parser_advance(parser);
+    }
+
+    expression_stack_clear(&stack);
+    return result;
+}
