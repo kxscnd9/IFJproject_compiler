@@ -11,6 +11,8 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <limits.h>
+#include <string.h>
+#include <math.h>
 
 typedef enum {
     PREC_PLUS,
@@ -55,6 +57,7 @@ static const PrecedenceRelation precedence_table[PREC_TERMINAL_COUNT][PREC_TERMI
     [PREC_PLUS] = {
         [PREC_OPERAND] = PREC_REL_LESS,
         [PREC_OPEN_PAREN] = PREC_REL_LESS,
+        [PREC_NEGATE] = PREC_REL_LESS,
         [PREC_PLUS] = PREC_REL_GREATER,
         [PREC_MINUS] = PREC_REL_GREATER,
         [PREC_MULTIPLY] = PREC_REL_LESS,
@@ -65,6 +68,7 @@ static const PrecedenceRelation precedence_table[PREC_TERMINAL_COUNT][PREC_TERMI
     [PREC_MINUS] = {
         [PREC_OPERAND] = PREC_REL_LESS,
         [PREC_OPEN_PAREN] = PREC_REL_LESS,
+        [PREC_NEGATE] = PREC_REL_LESS,
         [PREC_PLUS] = PREC_REL_GREATER,
         [PREC_MINUS] = PREC_REL_GREATER,
         [PREC_MULTIPLY] = PREC_REL_LESS,
@@ -75,6 +79,7 @@ static const PrecedenceRelation precedence_table[PREC_TERMINAL_COUNT][PREC_TERMI
     [PREC_MULTIPLY] = {
         [PREC_OPERAND] = PREC_REL_LESS,
         [PREC_OPEN_PAREN] = PREC_REL_LESS,
+        [PREC_NEGATE] = PREC_REL_LESS,
         [PREC_PLUS] = PREC_REL_GREATER,
         [PREC_MINUS] = PREC_REL_GREATER,
         [PREC_MULTIPLY] = PREC_REL_GREATER,
@@ -85,6 +90,7 @@ static const PrecedenceRelation precedence_table[PREC_TERMINAL_COUNT][PREC_TERMI
     [PREC_DIVIDE] = {
         [PREC_OPERAND] = PREC_REL_LESS,
         [PREC_OPEN_PAREN] = PREC_REL_LESS,
+        [PREC_NEGATE] = PREC_REL_LESS,
         [PREC_PLUS] = PREC_REL_GREATER,
         [PREC_MINUS] = PREC_REL_GREATER,
         [PREC_MULTIPLY] = PREC_REL_GREATER,
@@ -95,6 +101,7 @@ static const PrecedenceRelation precedence_table[PREC_TERMINAL_COUNT][PREC_TERMI
     [PREC_OPEN_PAREN] = {
         [PREC_OPERAND] = PREC_REL_LESS,
         [PREC_OPEN_PAREN] = PREC_REL_LESS,
+        [PREC_NEGATE] = PREC_REL_LESS,
         [PREC_PLUS] = PREC_REL_LESS,
         [PREC_MINUS] = PREC_REL_LESS,
         [PREC_MULTIPLY] = PREC_REL_LESS,
@@ -109,9 +116,21 @@ static const PrecedenceRelation precedence_table[PREC_TERMINAL_COUNT][PREC_TERMI
         [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
         [PREC_END] = PREC_REL_GREATER 
     },
+    [PREC_NEGATE] = {
+        [PREC_OPERAND] = PREC_REL_LESS,
+        [PREC_OPEN_PAREN] = PREC_REL_LESS,
+        [PREC_NEGATE] = PREC_REL_LESS,
+        [PREC_PLUS] = PREC_REL_GREATER,
+        [PREC_MINUS] = PREC_REL_GREATER,
+        [PREC_MULTIPLY] = PREC_REL_GREATER,
+        [PREC_DIVIDE] = PREC_REL_GREATER,
+        [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
+        [PREC_END] = PREC_REL_GREATER
+    },
     [PREC_END] = {
         [PREC_OPERAND] = PREC_REL_LESS,
         [PREC_OPEN_PAREN] = PREC_REL_LESS,
+        [PREC_NEGATE] = PREC_REL_LESS,
         [PREC_PLUS] = PREC_REL_LESS,
         [PREC_MINUS] = PREC_REL_LESS,
         [PREC_MULTIPLY] = PREC_REL_LESS,
@@ -409,6 +428,84 @@ static bool expression_is_end (enum token_types token_type)
     }
 }
 
+static char *expression_normalize_double (const char *text)
+{
+    size_t len = strlen(text);
+    char *copy = malloc(len + 1);
+    if (copy == NULL) {
+        return NULL;
+    }
+
+    size_t written = 0;
+
+    for (size_t i = 0; i < len; i++) {
+        if (text[i] != '_') {
+            copy[written] = text[i];
+            written++;
+        }
+    }
+
+    if (written > 0 && (copy[written - 1] == 'd' || copy[written-1] == 'D')) {
+        written--;
+    }
+
+    copy[written] = '\0';
+    return copy;
+}
+
+static int expression_create_operand (const struct token *token, ASTExpression **out_expression)
+{
+    *out_expression = NULL;
+
+    if (token->type == TOKEN_INT_LITERAL) {
+        return expression_create_int_operand(token, out_expression);
+    }
+
+    if (token->value == NULL) {
+        return 99;
+    }
+
+    ASTExpression *expression = NULL;
+
+    switch (token->type) {
+        case TOKEN_DOUBLE_LITERAL:
+            char *text = expression_normalize_double(token->value);
+            if (text == NULL) {
+                return 99;
+            }
+
+            char *end = NULL;
+            double value = strtod(text, &end);
+
+            if (end == text || *end != '\0' || !isfinite(value)) {
+                free(text);
+                return 2;
+            }
+
+            free(text);
+            expression = ast_expression_create_double(value);
+            break;
+        
+        case TOKEN_STRING_LITERAL:
+            expression = ast_expression_create_string(token->value);
+            break;
+        
+        case TOKEN_ID:
+            expression = ast_expression_create_id(token->value);
+            break;
+        
+        default:
+            return 2;
+    }
+
+    if (expression == NULL) {
+        return 99;
+    }
+
+    *out_expression = expression;
+    return 0;
+}
+
 static int expression_reduce_paren (ExpressionStack *stack, size_t marker_idx, size_t handle_len)
 {
     if (handle_len != 2 && handle_len != 3) {
@@ -458,6 +555,43 @@ static int expression_reduce_paren (ExpressionStack *stack, size_t marker_idx, s
     return 0;
 }
 
+static int expression_reduce_unary (ExpressionStack *stack, size_t marker_idx, size_t handle_len)
+{
+    if (handle_len != 2) {
+        return 2;
+    }
+
+    ExpressionStackItem *operator_item = &stack->items[marker_idx + 1];
+    ExpressionStackItem *operand = &stack->items[marker_idx + 2];
+
+    if (operator_item->kind != EXPR_ITEM_TERMINAL || operator_item->terminal != PREC_NEGATE ||
+        operand->kind != EXPR_ITEM_EXPRESSION) {
+        return 2;
+    }
+
+    if (operand->expression == NULL) {
+        return 99;
+    }
+
+    ASTExpression *parent = ast_expression_create_unary(AST_OP_NEGATE, operand->expression);
+    if (parent == NULL) {
+        return 99;
+    }
+
+    size_t old_count = stack->count;
+
+    stack->items[marker_idx] = (ExpressionStackItem)
+    {.kind = EXPR_ITEM_EXPRESSION, .terminal = PREC_TERMINAL_COUNT, .expression = parent};
+
+    for (size_t i = marker_idx + 1; i < old_count; i++) {
+        stack->items[i] = (ExpressionStackItem)
+        {.kind = EXPR_ITEM_MARKER, .terminal = PREC_TERMINAL_COUNT, .expression = NULL};
+    }
+
+    stack->count = marker_idx + 1;
+    return 0;
+}
+
 static int expression_reduce (ExpressionStack *stack)
 {
     size_t marker_idx = stack->count;
@@ -482,10 +616,14 @@ static int expression_reduce (ExpressionStack *stack)
         return expression_reduce_operand(stack);
     }
 
-    if (handle_len >= 2 &&
-        stack->items[marker_idx + 1].kind == EXPR_ITEM_TERMINAL &&
+    if (handle_len >= 2 && stack->items[marker_idx + 1].kind == EXPR_ITEM_TERMINAL &&
         stack->items[marker_idx + 1].terminal == PREC_OPEN_PAREN) {
         return expression_reduce_paren(stack, marker_idx, handle_len);
+    }
+
+    if (handle_len >= 2 && stack->items[marker_idx + 1].kind == EXPR_ITEM_TERMINAL &&
+        stack->items[marker_idx + 1].terminal == PREC_NEGATE) {
+        return expression_reduce_unary(stack, marker_idx, handle_len);
     }
 
     if (handle_len != 3) {
@@ -579,6 +717,9 @@ int expression_parse (Parser *parser, ASTExpression **out_expression)
         } else {
             switch (parser->current.type) {
                 case TOKEN_INT_LITERAL:
+                case TOKEN_DOUBLE_LITERAL:
+                case TOKEN_STRING_LITERAL:
+                case TOKEN_ID:
                 case TOKEN_PLUS:
                 case TOKEN_MINUS:
                 case TOKEN_MULTIPLY:
@@ -608,7 +749,8 @@ int expression_parse (Parser *parser, ASTExpression **out_expression)
                     stack.items[stack.count - 1].kind == EXPR_ITEM_TERMINAL &&
                     stack.items[stack.count - 1].terminal == PREC_OPEN_PAREN;
                 
-                if (input_terminal != PREC_OPERAND && input_terminal != PREC_OPEN_PAREN && !empty_pair) {
+                if (input_terminal != PREC_OPERAND && input_terminal != PREC_OPEN_PAREN &&
+                    input_terminal != PREC_NEGATE && !empty_pair) {
                     result = 2;
                     break;
                 }
@@ -668,7 +810,7 @@ int expression_parse (Parser *parser, ASTExpression **out_expression)
         ExpressionStackItem item = {.kind = EXPR_ITEM_TERMINAL, .terminal = input_terminal, .expression = NULL};
 
         if (input_terminal == PREC_OPERAND) {
-            result = expression_create_int_operand(&parser->current, &item.expression);
+            result = expression_create_operand(&parser->current, &item.expression);
             if (result != 0) {
                 break;
             }
