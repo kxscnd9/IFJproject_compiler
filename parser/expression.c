@@ -46,7 +46,9 @@ typedef enum {
 static const PrecedenceRelation precedence_table[PREC_TERMINAL_COUNT][PREC_TERMINAL_COUNT] = {
     [PREC_OPERAND] = {
         [PREC_PLUS] = PREC_REL_GREATER,
+        [PREC_MINUS] = PREC_REL_GREATER,
         [PREC_MULTIPLY] = PREC_REL_GREATER,
+        [PREC_DIVIDE] = PREC_REL_GREATER,
         [PREC_END] = PREC_REL_GREATER
     },
     [PREC_PLUS] = {
@@ -55,16 +57,36 @@ static const PrecedenceRelation precedence_table[PREC_TERMINAL_COUNT][PREC_TERMI
         [PREC_MULTIPLY] = PREC_REL_LESS,
         [PREC_END] = PREC_REL_GREATER
     },
+    [PREC_MINUS] = {
+        [PREC_OPERAND] = PREC_REL_LESS,
+        [PREC_PLUS] = PREC_REL_GREATER,
+        [PREC_MINUS] = PREC_REL_GREATER,
+        [PREC_MULTIPLY] = PREC_REL_LESS,
+        [PREC_DIVIDE] = PREC_REL_LESS,
+        [PREC_END] = PREC_REL_GREATER
+    },
     [PREC_MULTIPLY] = {
         [PREC_OPERAND] = PREC_REL_LESS,
         [PREC_PLUS] = PREC_REL_GREATER,
+        [PREC_MINUS] = PREC_REL_GREATER,
         [PREC_MULTIPLY] = PREC_REL_GREATER,
+        [PREC_DIVIDE] = PREC_REL_GREATER,
+        [PREC_END] = PREC_REL_GREATER
+    },
+    [PREC_DIVIDE] = {
+        [PREC_OPERAND] = PREC_REL_LESS,
+        [PREC_PLUS] = PREC_REL_GREATER,
+        [PREC_MINUS] = PREC_REL_GREATER,
+        [PREC_MULTIPLY] = PREC_REL_GREATER,
+        [PREC_DIVIDE] = PREC_REL_GREATER,
         [PREC_END] = PREC_REL_GREATER
     },
     [PREC_END] = {
         [PREC_OPERAND] = PREC_REL_LESS,
         [PREC_PLUS] = PREC_REL_LESS,
+        [PREC_MINUS] = PREC_REL_LESS,
         [PREC_MULTIPLY] = PREC_REL_LESS,
+        [PREC_DIVIDE] = PREC_REL_LESS
     }
 };
 
@@ -402,8 +424,16 @@ static int expression_reduce (ExpressionStack *stack)
             op = AST_OP_ADD;
             break;
 
+        case PREC_MINUS:
+            op = AST_OP_SUBTRACT;
+            break;
+
         case PREC_MULTIPLY:
             op = AST_OP_MULTIPLY;
+            break;
+
+        case PREC_DIVIDE:
+            op = AST_OP_DIVIDE;
             break;
 
         default:
@@ -456,7 +486,11 @@ int expression_parse (Parser *parser, ASTExpression **out_expression)
             
             input_terminal = PREC_END;
         } else {
-            if (parser->current.type != TOKEN_INT_LITERAL && parser->current.type != TOKEN_PLUS && parser->current.type != TOKEN_MULTIPLY) {
+            if (parser->current.type != TOKEN_INT_LITERAL &&
+                parser->current.type != TOKEN_PLUS &&
+                parser->current.type != TOKEN_MULTIPLY &&
+                parser->current.type != TOKEN_MINUS &&
+                parser->current.type != TOKEN_DIVIDE) {
                 result = 2;
                 break;
             }
@@ -527,6 +561,12 @@ int expression_parse (Parser *parser, ASTExpression **out_expression)
         }
 
         result = expression_stack_insert_marker(&stack);
+        if (result != 0) {
+            ast_expression_destroy(item.expression);
+            break;
+        }
+
+        result = expression_stack_push(&stack, item);
         if (result != 0) {
             ast_expression_destroy(item.expression);
             break;
