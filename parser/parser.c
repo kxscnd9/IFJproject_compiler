@@ -324,17 +324,12 @@ static int parser_parse_param_list (Parser *parser, ASTFunction *function)
             return result;
         }
 
-        if (function->param_count == INT_MAX) {
+        if (function->param_count >= SIZE_MAX / sizeof *function->params) {
             free(parameter.name);
             return 99;
         }
 
-        int new_count = function->param_count + 1;
-
-        if (new_count > SIZE_MAX / sizeof(*function->params)) {
-            free(parameter.name);
-            return 99;
-        }
+        size_t new_count = function->param_count + 1;
 
         ASTParameter *new_params = realloc(function->params, new_count * sizeof(*function->params));
 
@@ -517,11 +512,29 @@ static int parser_parse_function (Parser *parser, ASTFunction *out_function)
 
     function.is_main = is_main;
 
-    result = parser_parse_unit_body(parser, &function.body);
+    ASTExpression *unit_expression = NULL;
+
+    result = parser_parse_unit_body(parser, &unit_expression);
     if (result != 0) {
         ast_function_clear(&function);
         return result;
     }
+
+    ASTValue *value = ast_value_create_expression(unit_expression);
+    if (value == NULL) {
+        ast_expression_destroy(unit_expression);
+        ast_function_clear(&function);
+        return 99;
+    }
+
+    ASTBody *body = ast_body_create_value(value);
+    if (body == NULL) {
+        ast_value_destroy(value);
+        ast_function_clear(&function);
+        return 99;
+    }
+
+    function.body = body;
 
     *out_function = function;
     return 0;
