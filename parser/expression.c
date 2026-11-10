@@ -51,6 +51,14 @@ static const PrecedenceRelation precedence_table[PREC_TERMINAL_COUNT][PREC_TERMI
         [PREC_MINUS] = PREC_REL_GREATER,
         [PREC_MULTIPLY] = PREC_REL_GREATER,
         [PREC_DIVIDE] = PREC_REL_GREATER,
+
+        [PREC_LESS] = PREC_REL_GREATER,
+        [PREC_LESS_EQUAL] = PREC_REL_GREATER,
+        [PREC_GREATER] = PREC_REL_GREATER,
+        [PREC_GREATER_EQUAL] = PREC_REL_GREATER,
+        [PREC_EQUAL] = PREC_REL_GREATER,
+        [PREC_NOT_EQUAL] = PREC_REL_GREATER,
+
         [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
         [PREC_END] = PREC_REL_GREATER
     },
@@ -62,6 +70,14 @@ static const PrecedenceRelation precedence_table[PREC_TERMINAL_COUNT][PREC_TERMI
         [PREC_MINUS] = PREC_REL_GREATER,
         [PREC_MULTIPLY] = PREC_REL_LESS,
         [PREC_DIVIDE] = PREC_REL_LESS,
+
+        [PREC_LESS] = PREC_REL_GREATER,
+        [PREC_LESS_EQUAL] = PREC_REL_GREATER,
+        [PREC_GREATER] = PREC_REL_GREATER,
+        [PREC_GREATER_EQUAL] = PREC_REL_GREATER,
+        [PREC_EQUAL] = PREC_REL_GREATER,
+        [PREC_NOT_EQUAL] = PREC_REL_GREATER,
+
         [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
         [PREC_END] = PREC_REL_GREATER
     },
@@ -73,6 +89,14 @@ static const PrecedenceRelation precedence_table[PREC_TERMINAL_COUNT][PREC_TERMI
         [PREC_MINUS] = PREC_REL_GREATER,
         [PREC_MULTIPLY] = PREC_REL_LESS,
         [PREC_DIVIDE] = PREC_REL_LESS,
+
+        [PREC_LESS] = PREC_REL_GREATER,
+        [PREC_LESS_EQUAL] = PREC_REL_GREATER,
+        [PREC_GREATER] = PREC_REL_GREATER,
+        [PREC_GREATER_EQUAL] = PREC_REL_GREATER,
+        [PREC_EQUAL] = PREC_REL_GREATER,
+        [PREC_NOT_EQUAL] = PREC_REL_GREATER,
+
         [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
         [PREC_END] = PREC_REL_GREATER
     },
@@ -84,6 +108,14 @@ static const PrecedenceRelation precedence_table[PREC_TERMINAL_COUNT][PREC_TERMI
         [PREC_MINUS] = PREC_REL_GREATER,
         [PREC_MULTIPLY] = PREC_REL_GREATER,
         [PREC_DIVIDE] = PREC_REL_GREATER,
+
+        [PREC_LESS] = PREC_REL_GREATER,
+        [PREC_LESS_EQUAL] = PREC_REL_GREATER,
+        [PREC_GREATER] = PREC_REL_GREATER,
+        [PREC_GREATER_EQUAL] = PREC_REL_GREATER,
+        [PREC_EQUAL] = PREC_REL_GREATER,
+        [PREC_NOT_EQUAL] = PREC_REL_GREATER,
+
         [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
         [PREC_END] = PREC_REL_GREATER
     },
@@ -95,6 +127,14 @@ static const PrecedenceRelation precedence_table[PREC_TERMINAL_COUNT][PREC_TERMI
         [PREC_MINUS] = PREC_REL_GREATER,
         [PREC_MULTIPLY] = PREC_REL_GREATER,
         [PREC_DIVIDE] = PREC_REL_GREATER,
+
+        [PREC_LESS] = PREC_REL_GREATER,
+        [PREC_LESS_EQUAL] = PREC_REL_GREATER,
+        [PREC_GREATER] = PREC_REL_GREATER,
+        [PREC_GREATER_EQUAL] = PREC_REL_GREATER,
+        [PREC_EQUAL] = PREC_REL_GREATER,
+        [PREC_NOT_EQUAL] = PREC_REL_GREATER,
+
         [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
         [PREC_END] = PREC_REL_GREATER
     },
@@ -106,6 +146,14 @@ static const PrecedenceRelation precedence_table[PREC_TERMINAL_COUNT][PREC_TERMI
         [PREC_MINUS] = PREC_REL_LESS,
         [PREC_MULTIPLY] = PREC_REL_LESS,
         [PREC_DIVIDE] = PREC_REL_LESS,
+
+        [PREC_LESS] = PREC_REL_LESS,
+        [PREC_LESS_EQUAL] = PREC_REL_LESS,
+        [PREC_GREATER] = PREC_REL_LESS,
+        [PREC_GREATER_EQUAL] = PREC_REL_LESS,
+        [PREC_EQUAL] = PREC_REL_LESS,
+        [PREC_NOT_EQUAL] = PREC_REL_LESS,
+
         [PREC_CLOSE_PAREN] = PREC_REL_EQUAL
     },
     [PREC_CLOSE_PAREN] = {
@@ -113,6 +161,14 @@ static const PrecedenceRelation precedence_table[PREC_TERMINAL_COUNT][PREC_TERMI
         [PREC_MINUS] = PREC_REL_GREATER,
         [PREC_MULTIPLY] = PREC_REL_GREATER,
         [PREC_DIVIDE] = PREC_REL_GREATER,
+
+        [PREC_LESS] = PREC_REL_GREATER,
+        [PREC_LESS_EQUAL] = PREC_REL_GREATER,
+        [PREC_GREATER] = PREC_REL_GREATER,
+        [PREC_GREATER_EQUAL] = PREC_REL_GREATER,
+        [PREC_EQUAL] = PREC_REL_GREATER,
+        [PREC_NOT_EQUAL] = PREC_REL_GREATER,
+
         [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
         [PREC_END] = PREC_REL_GREATER 
     },
@@ -124,6 +180,128 @@ static const PrecedenceRelation precedence_table[PREC_TERMINAL_COUNT][PREC_TERMI
         [PREC_MINUS] = PREC_REL_GREATER,
         [PREC_MULTIPLY] = PREC_REL_GREATER,
         [PREC_DIVIDE] = PREC_REL_GREATER,
+
+        [PREC_LESS] = PREC_REL_GREATER,
+        [PREC_LESS_EQUAL] = PREC_REL_GREATER,
+        [PREC_GREATER] = PREC_REL_GREATER,
+        [PREC_GREATER_EQUAL] = PREC_REL_GREATER,
+        [PREC_EQUAL] = PREC_REL_GREATER,
+        [PREC_NOT_EQUAL] = PREC_REL_GREATER,
+
+        [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
+        [PREC_END] = PREC_REL_GREATER
+    },
+    [PREC_LESS] = {
+        [PREC_OPERAND] = PREC_REL_LESS,
+        [PREC_OPEN_PAREN] = PREC_REL_LESS,
+        [PREC_NEGATE] = PREC_REL_LESS,
+        [PREC_PLUS] = PREC_REL_LESS,
+        [PREC_MINUS] = PREC_REL_LESS,
+        [PREC_MULTIPLY] = PREC_REL_LESS,
+        [PREC_DIVIDE] = PREC_REL_LESS,
+
+        [PREC_LESS] = PREC_REL_INVALID,
+        [PREC_LESS_EQUAL] = PREC_REL_INVALID,
+        [PREC_GREATER] = PREC_REL_INVALID,
+        [PREC_GREATER_EQUAL] = PREC_REL_INVALID,
+        [PREC_EQUAL] = PREC_REL_INVALID,
+        [PREC_NOT_EQUAL] = PREC_REL_INVALID,
+
+        [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
+        [PREC_END] = PREC_REL_GREATER
+    },
+    [PREC_LESS_EQUAL] = {
+        [PREC_OPERAND] = PREC_REL_LESS,
+        [PREC_OPEN_PAREN] = PREC_REL_LESS,
+        [PREC_NEGATE] = PREC_REL_LESS,
+        [PREC_PLUS] = PREC_REL_LESS,
+        [PREC_MINUS] = PREC_REL_LESS,
+        [PREC_MULTIPLY] = PREC_REL_LESS,
+        [PREC_DIVIDE] = PREC_REL_LESS,
+
+        [PREC_LESS] = PREC_REL_INVALID,
+        [PREC_LESS_EQUAL] = PREC_REL_INVALID,
+        [PREC_GREATER] = PREC_REL_INVALID,
+        [PREC_GREATER_EQUAL] = PREC_REL_INVALID,
+        [PREC_EQUAL] = PREC_REL_INVALID,
+        [PREC_NOT_EQUAL] = PREC_REL_INVALID,
+
+        [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
+        [PREC_END] = PREC_REL_GREATER
+    },
+    [PREC_GREATER] = {
+        [PREC_OPERAND] = PREC_REL_LESS,
+        [PREC_OPEN_PAREN] = PREC_REL_LESS,
+        [PREC_NEGATE] = PREC_REL_LESS,
+        [PREC_PLUS] = PREC_REL_LESS,
+        [PREC_MINUS] = PREC_REL_LESS,
+        [PREC_MULTIPLY] = PREC_REL_LESS,
+        [PREC_DIVIDE] = PREC_REL_LESS,
+
+        [PREC_LESS] = PREC_REL_INVALID,
+        [PREC_LESS_EQUAL] = PREC_REL_INVALID,
+        [PREC_GREATER] = PREC_REL_INVALID,
+        [PREC_GREATER_EQUAL] = PREC_REL_INVALID,
+        [PREC_EQUAL] = PREC_REL_INVALID,
+        [PREC_NOT_EQUAL] = PREC_REL_INVALID,
+
+        [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
+        [PREC_END] = PREC_REL_GREATER
+    },
+    [PREC_GREATER_EQUAL] = {
+        [PREC_OPERAND] = PREC_REL_LESS,
+        [PREC_OPEN_PAREN] = PREC_REL_LESS,
+        [PREC_NEGATE] = PREC_REL_LESS,
+        [PREC_PLUS] = PREC_REL_LESS,
+        [PREC_MINUS] = PREC_REL_LESS,
+        [PREC_MULTIPLY] = PREC_REL_LESS,
+        [PREC_DIVIDE] = PREC_REL_LESS,
+
+        [PREC_LESS] = PREC_REL_INVALID,
+        [PREC_LESS_EQUAL] = PREC_REL_INVALID,
+        [PREC_GREATER] = PREC_REL_INVALID,
+        [PREC_GREATER_EQUAL] = PREC_REL_INVALID,
+        [PREC_EQUAL] = PREC_REL_INVALID,
+        [PREC_NOT_EQUAL] = PREC_REL_INVALID,
+
+        [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
+        [PREC_END] = PREC_REL_GREATER
+    },
+    [PREC_EQUAL] = {
+        [PREC_OPERAND] = PREC_REL_LESS,
+        [PREC_OPEN_PAREN] = PREC_REL_LESS,
+        [PREC_NEGATE] = PREC_REL_LESS,
+        [PREC_PLUS] = PREC_REL_LESS,
+        [PREC_MINUS] = PREC_REL_LESS,
+        [PREC_MULTIPLY] = PREC_REL_LESS,
+        [PREC_DIVIDE] = PREC_REL_LESS,
+
+        [PREC_LESS] = PREC_REL_INVALID,
+        [PREC_LESS_EQUAL] = PREC_REL_INVALID,
+        [PREC_GREATER] = PREC_REL_INVALID,
+        [PREC_GREATER_EQUAL] = PREC_REL_INVALID,
+        [PREC_EQUAL] = PREC_REL_INVALID,
+        [PREC_NOT_EQUAL] = PREC_REL_INVALID,
+
+        [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
+        [PREC_END] = PREC_REL_GREATER
+    },
+    [PREC_NOT_EQUAL] = {
+        [PREC_OPERAND] = PREC_REL_LESS,
+        [PREC_OPEN_PAREN] = PREC_REL_LESS,
+        [PREC_NEGATE] = PREC_REL_LESS,
+        [PREC_PLUS] = PREC_REL_LESS,
+        [PREC_MINUS] = PREC_REL_LESS,
+        [PREC_MULTIPLY] = PREC_REL_LESS,
+        [PREC_DIVIDE] = PREC_REL_LESS,
+
+        [PREC_LESS] = PREC_REL_INVALID,
+        [PREC_LESS_EQUAL] = PREC_REL_INVALID,
+        [PREC_GREATER] = PREC_REL_INVALID,
+        [PREC_GREATER_EQUAL] = PREC_REL_INVALID,
+        [PREC_EQUAL] = PREC_REL_INVALID,
+        [PREC_NOT_EQUAL] = PREC_REL_INVALID,
+
         [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
         [PREC_END] = PREC_REL_GREATER
     },
@@ -134,7 +312,14 @@ static const PrecedenceRelation precedence_table[PREC_TERMINAL_COUNT][PREC_TERMI
         [PREC_PLUS] = PREC_REL_LESS,
         [PREC_MINUS] = PREC_REL_LESS,
         [PREC_MULTIPLY] = PREC_REL_LESS,
-        [PREC_DIVIDE] = PREC_REL_LESS
+        [PREC_DIVIDE] = PREC_REL_LESS,
+
+        [PREC_LESS] = PREC_REL_LESS,
+        [PREC_LESS_EQUAL] = PREC_REL_LESS,
+        [PREC_GREATER] = PREC_REL_LESS,
+        [PREC_GREATER_EQUAL] = PREC_REL_LESS,
+        [PREC_EQUAL] = PREC_REL_LESS,
+        [PREC_NOT_EQUAL] = PREC_REL_LESS
     }
 };
 
@@ -479,7 +664,7 @@ static int expression_create_operand (const struct token *token, ASTExpression *
 
             if (end == text || *end != '\0' || !isfinite(value)) {
                 free(text);
-                return 2;
+                return 1;
             }
 
             free(text);
@@ -662,6 +847,30 @@ static int expression_reduce (ExpressionStack *stack)
             op = AST_OP_DIVIDE;
             break;
 
+        case PREC_LESS:
+            op = AST_OP_LESS;
+            break;
+
+        case PREC_LESS_EQUAL:
+            op = AST_OP_LESS_EQUAL;
+            break;
+
+        case PREC_GREATER:
+            op = AST_OP_GREATER;
+            break;
+        
+        case PREC_GREATER_EQUAL:
+            op = AST_OP_GREATER_EQUAL;
+            break;
+
+        case PREC_EQUAL:
+            op = AST_OP_EQUAL;
+            break;
+        
+        case PREC_NOT_EQUAL:
+            op = AST_OP_NOT_EQUAL;
+            break;
+
         default:
             return 2;
     }
@@ -726,6 +935,12 @@ int expression_parse (Parser *parser, ASTExpression **out_expression)
                 case TOKEN_DIVIDE:
                 case TOKEN_OPEN_BRACKET:
                 case TOKEN_CLOSE_BRACKET:
+                case TOKEN_LESS:
+                case TOKEN_LESS_EQUAL:
+                case TOKEN_GREATER:
+                case TOKEN_GREATER_EQUAL:
+                case TOKEN_EQUAL:
+                case TOKEN_NOT_EQUAL:
                     break;
                 default:
                     result = 2;
