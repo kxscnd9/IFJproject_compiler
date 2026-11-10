@@ -390,20 +390,6 @@ static int expression_stack_start (ExpressionStack *stack)
     return expression_stack_push(stack, boundary);
 }
 
-static bool expression_stack_pop (ExpressionStack *stack, ExpressionStackItem *out_item)
-{
-    if (stack->count == 0) {
-        return false;
-    }
-
-    stack->count--;
-    *out_item = stack->items[stack->count];
-
-    stack->items[stack->count] = (ExpressionStackItem) {.kind = EXPR_ITEM_MARKER, .terminal = PREC_TERMINAL_COUNT, .expression = NULL};
-
-    return true;
-}
-
 static void expression_stack_clear (ExpressionStack *stack)
 {
     for (size_t i = 0; i < stack->count; i++) {
