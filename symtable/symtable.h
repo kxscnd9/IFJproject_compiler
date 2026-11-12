@@ -50,4 +50,6 @@ bool st_delete(SymTable *table,  const char *key);
 //Free the symbol table and its contents
 void st_destroy(SymTable *table);
 
+void st_dump(SymTable *table);
+
 #endif
