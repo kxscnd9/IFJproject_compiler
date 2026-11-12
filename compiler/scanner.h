@@ -82,6 +82,7 @@ enum fsm_state{
     STATE_STRING, // Starts with " and ends with " 
     STATE_LINE_COMMENT,
     STATE_BLOCK_COMMENT,
+    STATE_INITIAL_INDENTATION, // Is only used in the beginning of a file (addition by xkolarp00)
     STATE_INDENTATION,
     STATE_EQUAL, // =
     STATE_DONE,
@@ -122,6 +123,13 @@ struct scanner {
     int current_char; // Current character being processed
     enum fsm_state current_state; // Current state of the finite state machine
     size_t parenthesis_depth; // Nesting depth of '(' and ')'
+
+    
+    size_t logical_line_indent; // Indentation of the first physical line of the current logical line
+    size_t physical_line_indent; // Whitespace count on the current physical line before any comments or code
+    bool line_start_pending; // Indent measured but not yet checked against a token
+    bool indentation_has_tab; // true ONLY if line also contains code
+
     FILE *input;
 };
 

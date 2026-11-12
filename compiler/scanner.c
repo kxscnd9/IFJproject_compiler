@@ -50,10 +50,16 @@ void error(const char *message, struct token *token, int code)
 
 void init_scanner(struct scanner *scanner, FILE *input)
 {
-    scanner->current_state = STATE_START;
+    scanner->current_state = STATE_INITIAL_INDENTATION;
     scanner->input = input;
     scanner->current_char = 0;
     scanner->parenthesis_depth = 0;
+
+    //xkolarp00
+    scanner->logical_line_indent = 0;
+    scanner->physical_line_indent = 0;
+    scanner->line_start_pending = false;
+    scanner->indentation_has_tab = false;
 }
 
 
@@ -135,6 +141,30 @@ const char *token_type_to_string(enum token_types type)
 }
 
 
+// Checks indentation before processing the first code token of a physical line
+// in parentheses - require greater indent without changing base, outside - set indent of a new logical line
+
+static void scanner_check_line_start (struct scanner *scanner, struct token *token)
+{
+    if (!scanner->line_start_pending) {
+        return;
+    }
+
+    if (scanner->indentation_has_tab) {
+        error("[scanner] lexical error(1): Tab in indentation", token, 1);
+    }
+
+    if (scanner->parenthesis_depth > 0) {
+        if (scanner->physical_line_indent <= scanner->logical_line_indent) {
+            error("[scanner] syntax error (2): Line continuation must be indented more than the start of the logical line.", token, 2);
+        }
+    } else {
+        scanner->logical_line_indent = scanner->physical_line_indent;
+    }
+    scanner->line_start_pending = false;
+}
+
+
 struct token get_next_token(struct scanner *scanner)
 {
     struct token token;
@@ -146,8 +176,10 @@ struct token get_next_token(struct scanner *scanner)
         set_token_null(&token, TOKEN_EOF);
         return token;
     }
-    
-    while (scanner->current_char != EOF || scanner->current_state == STATE_SINK)
+
+    // Added STATE_INDENT - upon reaching EOF, will still process a pending error or indent state
+
+    while (scanner->current_char != EOF || scanner->current_state == STATE_SINK || scanner->current_state == STATE_INDENTATION)
     {
         switch (scanner->current_state)
         {
@@ -158,6 +190,17 @@ struct token get_next_token(struct scanner *scanner)
             case STATE_START:
 
                 scanner->current_char = get_next_char(scanner);
+
+                // Check before processing code or changing paren_depth
+
+                if (scanner->current_char != ' ' &&
+                    scanner->current_char != '\t' && 
+                    scanner->current_char != '\n' &&
+                    scanner->current_char != EOF &&
+                    scanner->current_char != '/') {
+                    
+                    scanner_check_line_start(scanner, &token);
+                }
 
                 if (isalpha(scanner->current_char))
                 {
@@ -257,6 +300,10 @@ struct token get_next_token(struct scanner *scanner)
                     
                     else
                     {
+                        // This '/' is an operator, it counts as code for indent checking
+
+                        scanner_check_line_start(scanner, &token);
+
                         unget_char(scanner, scanner->current_char);
                         set_token_null(&token, TOKEN_DIVIDE);
                         scanner->current_state = STATE_START;
@@ -337,31 +384,13 @@ struct token get_next_token(struct scanner *scanner)
                     return token;
 
                 case '\n':
-                    if (scanner->parenthesis_depth > 0)
-                    {
-                        set_token_null(&token, TOKEN_WHITESPACE);
-                        scanner->current_state = STATE_START;
-                        return token;
-                    }
+
+                    // Measure next line's indent also inside parentheses and even when indent depth is 0
+                    // Unified logic to STATE_INDENTATION
 
                     scanner->current_char = get_next_char(scanner);
-
-                    if (scanner->current_char == ' ')
-                    {
-                        scanner->current_state = STATE_INDENTATION;
-                        break;
-                    }
-
-                    else if(scanner->current_char == '\t')
-                    {
-                        scanner->current_state = STATE_SINK;
-                        break;
-                    }
-
-                    scanner->current_state = STATE_START;
-                    unget_char(scanner, scanner->current_char);
-                    set_token_null(&token, TOKEN_NEWLINE);
-                    return token;
+                    scanner->current_state = STATE_INDENTATION;
+                    break;
 
                 case '\t':
                     set_token_null(&token, TOKEN_TAB);
@@ -805,25 +834,65 @@ struct token get_next_token(struct scanner *scanner)
                 }
 
                 break;
+            
+            case STATE_INITIAL_INDENTATION:
+            case STATE_INDENTATION: {
 
-            case STATE_INDENTATION:
+                // First char after \n already loaded, read it here
 
-                while (scanner->current_char == ' ')
-                {
-                    token.indent_depth++;
+                bool initial = scanner->current_state == STATE_INITIAL_INDENTATION;
+                if (initial) {
                     scanner->current_char = get_next_char(scanner);
                 }
-                if (scanner->current_char == '\n' || scanner->current_char == EOF)
-                {
-                    set_token_null(&token, TOKEN_NEWLINE);
-                    scanner->current_state = STATE_START;
-                    return token;
+
+                scanner->physical_line_indent = 0;
+                scanner->indentation_has_tab = false;
+
+                // Measure leading whitespaces
+
+                while (scanner->current_char == ' ' || scanner->current_char == '\t') {
+                    if (scanner->current_char == ' ') {
+                        scanner->physical_line_indent++;
+                    } else {
+                        scanner->indentation_has_tab = true;
+                    }
+
+                    scanner->current_char = get_next_char(scanner);
                 }
 
-                unget_char(scanner, scanner->current_char);
+                scanner->line_start_pending = true;
                 scanner->current_state = STATE_START;
-                set_token_null(&token, TOKEN_INDENTATION);
+
+                // Leave first non-indent char for STATE_START
+
+                if (scanner->current_char != EOF) {
+                    unget_char(scanner, scanner->current_char);
+                }
+
+                if (initial) {
+                    break;
+                }
+
+                token.indent_depth = scanner->physical_line_indent;
+                enum token_types type;
+
+                // Inside parentheses, line break == whitespace, outside just leave NEWLINE/INDENT interface
+
+                if (scanner->parenthesis_depth > 0) {
+                    type = TOKEN_WHITESPACE;
+                } else if (scanner->current_char == '\n' || scanner->current_char == EOF ||
+                    scanner->physical_line_indent == 0) {
+                    
+                    type = TOKEN_NEWLINE;
+                } else {
+                    type = TOKEN_INDENTATION;
+                }
+
+                free_token(&token);
+                set_token_null(&token, type);
                 return token;
+            }
+
 
             case EXP_START:
                 while (scanner->current_state != STATE_SINK)
