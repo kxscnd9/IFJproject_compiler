@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include "symtable.h"
 #include <string.h>
+#include <stdio.h>
 
 // DJB2 hash function
 static size_t hash(const char *str, size_t size) {
@@ -102,6 +103,8 @@ SymbolData *st_search(const SymTable *table, const char *key) {
 }
 
 // Inserts new symboll into the table, key exists = update data
+// NOTE: (12-11-2026) I think the function doesnt update data on duplicates
+// gotta confirm with Matyas
 bool st_insert(SymTable *table, const char *key, SymbolType sym_type, DataType data_type){
     if (!table || !key) {
         return false;
@@ -185,4 +188,34 @@ void st_destroy(SymTable *table) {
     }
     free(table->items);
     free(table);
+}
+
+static const char* symbol_type_to_str[] = {
+    [S_VAR]   = "VAR",
+    [S_FUNC]  = "FUNCTION",
+    [S_PARAM] = "PARAMETER",
+};
+
+static const char* symbol_data_type_to_str[] = {
+    [T_INT]      = "Int",
+    [T_DOUBLE]   = "Double",
+    [T_STRING]   = "String",
+    [T_UNIT]     = "Unit",
+    [T_INFERRED] = "[to infer]",
+};
+
+static void symbol_dump(SymbolData symbol) {
+    printf("[%s]: %s : %s\n",
+            symbol_type_to_str[symbol.sym_type],
+            symbol.key,
+            symbol_data_type_to_str[symbol.data_type]
+    );
+}
+
+void st_dump(SymTable *table) {
+    for (size_t i = 0; i < table->size; i++) {
+        if (table->items[i].state == TAKEN) {
+            symbol_dump(table->items[i].data);
+        }
+    }
 }
