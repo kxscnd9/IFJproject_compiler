@@ -1,12 +1,12 @@
+// ai generated tester na expressionparser
+
 #include "../parser/expression.h"
 
 #include <stdio.h>
 
-
-// ai generated testovaci program pro expression parser
-
-static const char *binary_operator_name(ASTOperator operator) {
-    switch (operator) {
+static const char *binary_operator_name(ASTOperator op)
+{
+    switch (op) {
         case AST_OP_ADD:
             return "+";
 
@@ -42,7 +42,8 @@ static const char *binary_operator_name(ASTOperator operator) {
     }
 }
 
-static void print_string(const char *value) {
+static void print_string(const char *value)
+{
     if (value == NULL) {
         printf("<null-string>");
         return;
@@ -50,10 +51,12 @@ static void print_string(const char *value) {
 
     putchar('"');
 
-    for (const unsigned char *character =
-             (const unsigned char *)value;
-         *character != '\0';
-         character++) {
+    for (
+        const unsigned char *character =
+            (const unsigned char *)value;
+        *character != '\0';
+        character++
+    ) {
         switch (*character) {
             case '\n':
                 printf("\\n");
@@ -81,7 +84,6 @@ static void print_string(const char *value) {
                 } else {
                     putchar(*character);
                 }
-
                 break;
         }
     }
@@ -89,7 +91,8 @@ static void print_string(const char *value) {
     putchar('"');
 }
 
-static void print_expression(const ASTExpression *expression) {
+static void print_expression(const ASTExpression *expression)
+{
     if (expression == NULL) {
         printf("<null>");
         return;
@@ -112,14 +115,18 @@ static void print_expression(const ASTExpression *expression) {
             print_string(expression->data.string_value);
             break;
 
-        case AST_EXPR_ID:
-            if (expression->data.identifier == NULL) {
+        case AST_EXPR_ID: {
+            const SymbolData *symbol =
+                expression->data.identifier.symbol;
+
+            if (symbol == NULL || symbol->key == NULL) {
                 printf("id(<null>)");
             } else {
-                printf("id(%s)", expression->data.identifier);
+                printf("id(%s)", symbol->key);
             }
 
             break;
+        }
 
         case AST_EXPR_UNARY:
             if (expression->data.unary.operator == AST_OP_NEGATE) {
@@ -135,7 +142,9 @@ static void print_expression(const ASTExpression *expression) {
         case AST_EXPR_BINARY:
             printf(
                 "(%s ",
-                binary_operator_name(expression->data.binary.operator)
+                binary_operator_name(
+                    expression->data.binary.operator
+                )
             );
 
             print_expression(expression->data.binary.left);
@@ -150,7 +159,64 @@ static void print_expression(const ASTExpression *expression) {
     }
 }
 
-int main(void) {
+/*
+ * Prepare declarations used by the existing test script.
+ * This is test setup, not automatic declaration of unknown names
+ * in the compiler.
+ */
+static int prepare_symbols(ScopeTable *scopes)
+{
+    static const char *const names[] = {
+        "value",
+        "other",
+        "a",
+        "b"
+    };
+
+    size_t count = sizeof names / sizeof names[0];
+
+    for (size_t i = 0; i < count; i++) {
+        int result = scope_table_insert(
+            scopes,
+            names[i],
+            S_VAR,
+            T_INT
+        );
+
+        if (result != 0) {
+            fprintf(
+                stderr,
+                "Test driver: cannot declare fixture symbol '%s'.\n",
+                names[i]
+            );
+
+            return 99;
+        }
+    }
+
+    return 0;
+}
+
+int main(void)
+{
+    ScopeTable scopes = scope_table_create();
+
+    if (scopes.stack == NULL) {
+        fprintf(
+            stderr,
+            "Test driver: cannot create the symbol table.\n"
+        );
+
+        return 99;
+    }
+
+    int setup_result = prepare_symbols(&scopes);
+
+    if (setup_result != 0) {
+        st_destroy(scopes.stack);
+        return setup_result;
+    }
+
     struct scanner scanner;
     init_scanner(&scanner, stdin);
 
@@ -161,15 +227,19 @@ int main(void) {
             .length = 0,
             .token_capacity = 0,
             .indent_depth = 0,
-            .type = TOKEN_ANY,
+            .type = TOKEN_ANY
         },
+        .scopes = &scopes
     };
 
     parser_advance(&parser);
 
     ASTExpression *expression = NULL;
 
-    int parse_result = expression_parse(&parser, &expression);
+    int parse_result = expression_parse(
+        &parser,
+        &expression
+    );
 
     printf("result: %d\n", parse_result);
     printf(
@@ -199,8 +269,16 @@ int main(void) {
         exit_code = 99;
     }
 
+    /*
+     * AST identifiers borrow symbols from the table.
+     * Destroy the AST before destroying the table.
+     *
+     * This fixture creates exactly one scope and never enters
+     * a nested scope, so destroying scopes.stack is sufficient.
+     */
     ast_expression_destroy(expression);
     free_token(&parser.current);
+    st_destroy(scopes.stack);
 
     return exit_code;
 }

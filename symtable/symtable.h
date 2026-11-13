@@ -9,7 +9,7 @@
 #include <stddef.h>
 
 // Type of symbol(variable or function)
-typedef enum { S_VAR, S_FUNC, S_PARAM } SymbolType;
+typedef enum { S_VAL, S_VAR, S_FUNC, S_PARAM } SymbolType;
 // Type of data (int, float, string, void)
 typedef enum { T_INT, T_DOUBLE, T_STRING, T_UNIT, T_INFERRED } DataType;
 

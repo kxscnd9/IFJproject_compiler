@@ -624,7 +624,7 @@ static char *expression_normalize_double (const char *text)
     return copy;
 }
 
-static int expression_create_operand (const struct token *token, ASTExpression **out_expression)
+static int expression_create_operand (Parser *parser, const struct token *token, ASTExpression **out_expression)
 {
     *out_expression = NULL;
 
@@ -662,7 +662,14 @@ static int expression_create_operand (const struct token *token, ASTExpression *
             break;
         
         case TOKEN_ID:
-            expression = ast_expression_create_id(token->value);
+            ASTSymbolRef reference = {0};
+
+            int result = parser_resolve_variable(parser->scopes, token->value, &reference);
+            if (result != 0) {
+                return result;
+            }
+
+            expression = ast_expression_create_id(reference);
             break;
         
         default:
@@ -1011,7 +1018,7 @@ int expression_parse (Parser *parser, ASTExpression **out_expression)
         ExpressionStackItem item = {.kind = EXPR_ITEM_TERMINAL, .terminal = input_terminal, .expression = NULL};
 
         if (input_terminal == PREC_OPERAND) {
-            result = expression_create_operand(&parser->current, &item.expression);
+            result = expression_create_operand(parser, &parser->current, &item.expression);
             if (result != 0) {
                 break;
             }
