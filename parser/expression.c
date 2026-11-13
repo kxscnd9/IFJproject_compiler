@@ -2,7 +2,7 @@
  * @file    expression.c
  * @author  Petr Kolar <xkolarp00>
  * @date    Created : 3.11.2026
- *          Last modified : 3.11.2026
+ *          Last modified : 13.11.2026
  * @brief   implementation - expression parser
  */
 
@@ -888,18 +888,32 @@ static int expression_reduce (ExpressionStack *stack)
     return 0;
 }
 
-int expression_parse (Parser *parser, ASTExpression **out_expression)
+int expression_parse_from_first (Parser *parser, ASTExpression *first, ASTExpression **out_expression)
 {
     *out_expression = NULL;
 
     ExpressionStack stack;
     int result = expression_stack_start(&stack);
     if (result != 0) {
+        ast_expression_destroy(first);
         return result;
     }
 
     bool expect_operand = true;
     size_t paren_depth = 0;
+
+    if (first != NULL) {
+        ExpressionStackItem item = {.kind = EXPR_ITEM_EXPRESSION, .terminal = PREC_TERMINAL_COUNT, .expression = first};
+
+        result = expression_stack_push(&stack, item);
+        if (result != 0) {
+            ast_expression_destroy(first);
+            expression_stack_clear(&stack);
+            return result;
+        }
+
+        expect_operand = false;
+    }
 
     while (true) {
         while (parser->current.type == TOKEN_WHITESPACE || parser->current.type == TOKEN_TAB) {
@@ -1054,4 +1068,79 @@ int expression_parse (Parser *parser, ASTExpression **out_expression)
     sw_cleanup:
         expression_stack_clear(&stack);
         return result;
+}
+
+int expression_parse (Parser *parser, ASTExpression **out_expression) {
+    return expression_parse_from_first(parser, NULL, out_expression);
+}
+
+int expression_parse_term (Parser *parser, ASTExpression **out_expression)
+{
+    *out_expression = NULL;
+    bool negative = false;
+    ASTExpression *operand = NULL;
+
+    if (parser->current.type == TOKEN_MINUS) {
+        negative = true;
+        parser_advance(parser);
+
+        while (parser->current.type == TOKEN_WHITESPACE || parser->current.type == TOKEN_TAB) {
+            parser_advance(parser);
+        }
+
+        if (parser->current.type != TOKEN_INT_LITERAL && parser->current.type != TOKEN_DOUBLE_LITERAL) {
+            return 2;
+        }
+    }
+
+    if (!negative && parser->current.type == TOKEN_OPEN_BRACKET) {
+        parser_advance(parser);
+
+        while (parser->current.type == TOKEN_WHITESPACE || parser->current.type == TOKEN_TAB) {
+            parser_advance(parser);
+        }
+
+        if (parser->current.type != TOKEN_CLOSE_BRACKET) {
+            return 2;
+        }
+
+        operand = ast_expression_create_unit();
+        if (operand == NULL) {
+            return 99;
+        }
+
+        parser_advance(parser);
+        *out_expression = operand;
+        return 0;
+    }
+
+    switch (parser->current.type) {
+        case TOKEN_ID:
+        case TOKEN_INT_LITERAL:
+        case TOKEN_DOUBLE_LITERAL:
+        case TOKEN_STRING_LITERAL:
+            break;
+        default:
+            return 2;
+    }
+
+    int result = expression_create_operand(parser, &parser->current, &operand);
+    if (result != 0) {
+        return result;
+    }
+
+    parser_advance(parser);
+
+    if (negative) {
+        ASTExpression *unary = ast_expression_create_unary(AST_OP_NEGATE, operand);
+        if (unary == NULL) {
+            ast_expression_destroy(operand);
+            return 99;
+        }
+
+        operand = unary;
+    }
+
+    *out_expression = operand;
+    return 0;
 }

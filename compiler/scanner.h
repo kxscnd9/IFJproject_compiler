@@ -140,6 +140,7 @@ struct token {
     size_t token_capacity;
     size_t indent_depth;
     enum token_types type;
+    bool has_newline;
 };
 
 
