@@ -132,21 +132,19 @@ ASTExpression *ast_expression_create_string (const char *value)
    return expression;
 }
 
-ASTExpression *ast_expression_create_id (const char *name)
+ASTExpression *ast_expression_create_id (ASTSymbolRef reference)
 {
-   ASTExpression *expression = malloc(sizeof *expression);
+   if (reference.symbol == NULL || reference.declaring_scope == NULL) {
+      return NULL;
+   }
+
+   ASTExpression *expression = malloc (sizeof *expression);
    if (expression == NULL) {
       return NULL;
    }
 
-   char *copy = ast_copy_text(name);
-   if (copy == NULL) {
-      free(expression);
-      return NULL;
-   }
-
    expression->type = AST_EXPR_ID;
-   expression->data.identifier = copy;
+   expression->data.identifier = reference;
 
    return expression;
 }
@@ -182,17 +180,16 @@ ASTExpression *ast_expression_create_binary (ASTOperator op, ASTExpression *left
 
 void ast_function_init (ASTFunction *function)
 {
-   function->name = NULL;
-
-   function->is_main = false;
-
-   function->params = NULL;
-   function->param_count = 0;
-
-   function->has_return_type = false;
-   function->return_type = AST_TYPE_UNIT;
-
-   function->body = NULL;
+   *function = (ASTFunction) {
+      .name = NULL,
+      .is_main = false,
+      .params = NULL,
+      .param_count = 0,
+      .has_return_type = false,
+      .return_type = T_INFERRED,
+      .scope = NULL,
+      .body = NULL
+   };
 }
 
 void ast_expression_destroy (ASTExpression *expression)
@@ -212,7 +209,6 @@ void ast_expression_destroy (ASTExpression *expression)
          break;
 
       case AST_EXPR_ID:
-         free(expression->data.identifier);
          break;
 
       case AST_EXPR_UNARY:
@@ -234,15 +230,13 @@ void ast_function_clear (ASTFunction *function)
       return;
    }
 
-   free(function->name);
-
-   for (size_t i = 0; i < function->param_count; i++) {
-       free(function->params[i].name);
+   ast_body_destroy(function->body);
+   free(function->params);
+   if (function->scope != NULL) {
+      st_destroy(function->scope);
    }
 
-   free(function->params);
-
-   ast_body_destroy(function->body);
+   free(function->name);
    ast_function_init(function);
 }
 
@@ -367,7 +361,7 @@ ASTStatement *ast_stmt_create (ASTStatementKind kind)
                .name = NULL,
                .is_mutable = false,
                .has_declared_type = false,
-               .declared_type = AST_TYPE_UNIT,
+               .declared_type = T_INFERRED,
                .initializer = NULL
             },
          };

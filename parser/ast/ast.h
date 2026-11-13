@@ -11,19 +11,12 @@
 
 #include <stddef.h>
 
-typedef enum {
-    AST_TYPE_INT,
-    AST_TYPE_DOUBLE,
-    AST_TYPE_STRING,
-    AST_TYPE_UNIT,
-} ASTType;
-
-// function parameter
+#include "../../symtable/symtable.h"
 
 typedef struct {
-    char *name;
-    ASTType type;
-} ASTParameter;
+    SymbolData *symbol;
+    SymTable *declaring_scope;
+} ASTSymbolRef;
 
 // expression node types
 
@@ -63,7 +56,7 @@ typedef struct ast_expression {
         double double_value;
 
         char *string_value;
-        char *identifier;
+        ASTSymbolRef identifier;
 
         struct {
             ASTOperator operator;
@@ -121,7 +114,7 @@ struct ast_statement {
             // true -> var, false -> val
             bool is_mutable;
             bool has_declared_type;
-            ASTType declared_type;
+            DataType declared_type;
 
             ASTValue *initializer;
         } variable_def;
@@ -182,11 +175,13 @@ typedef struct {
 
     bool is_main;
 
-    ASTParameter *params;
+    SymbolData **params;
     size_t param_count;
 
     bool has_return_type;
-    ASTType return_type;
+    DataType return_type;
+
+    SymTable *scope;
 
     ASTBody *body;
 } ASTFunction;
@@ -206,7 +201,7 @@ ASTExpression *ast_expression_create_unit (void);
 ASTExpression *ast_expression_create_int (int value);
 ASTExpression *ast_expression_create_double (double value);
 ASTExpression *ast_expression_create_string (const char *value);
-ASTExpression *ast_expression_create_id (const char *name);
+ASTExpression *ast_expression_create_id (ASTSymbolRef reference);
 ASTExpression *ast_expression_create_unary (ASTOperator op, ASTExpression *operand);
 ASTExpression *ast_expression_create_binary (ASTOperator op, ASTExpression *left, ASTExpression *right);
 void ast_expression_destroy (ASTExpression *expression);

@@ -10,6 +10,8 @@
 #define PARSER_H
 
 #include "../compiler/scanner.h"
+#include "../symtable/scope_table.h"
+#include "ast/ast.h"
 
 struct scanner;
 struct ast_program;
@@ -17,13 +19,13 @@ struct ast_program;
 typedef struct {
     struct scanner *scanner;
     struct token current;
+
+    ScopeTable *scopes;
 } Parser;
 
 void parser_advance(Parser *parser);
-
-int parser_function(
-    struct scanner *scanner,
-    struct ast_program **ast_out
-);
+int parser_function(struct scanner *scanner,struct ast_program **ast_out);
+int parser_resolve_variable(ScopeTable *scopes, const char *name, ASTSymbolRef *out_ref);
+int parser_parse_function (Parser *parser, ASTFunction *out_function);
 
 #endif
