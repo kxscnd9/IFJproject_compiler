@@ -68,6 +68,7 @@ void init_token(struct token *token)
     token->length = 0;
     token->indent_depth = 0;
     token->token_capacity = TOKEN_INITIAL_CAPACITY;
+    token->has_newline = false;
     char *temp = malloc(token->token_capacity);
     if (temp == NULL)
     {
@@ -819,6 +820,7 @@ struct token get_next_token(struct scanner *scanner)
                             set_token_null(&token, scanner->parenthesis_depth > 0
                                 ? TOKEN_WHITESPACE
                                 : TOKEN_NEWLINE);
+                            token.has_newline = true;
                             scanner->current_state = STATE_START; 
                             return token;   
                         }
@@ -890,6 +892,7 @@ struct token get_next_token(struct scanner *scanner)
 
                 free_token(&token);
                 set_token_null(&token, type);
+                token.has_newline = true;
                 return token;
             }
 

@@ -21,6 +21,9 @@ typedef struct {
     struct token current;
 
     ScopeTable *scopes;
+
+    size_t line_indent;
+    bool at_line_start;
 } Parser;
 
 void parser_advance(Parser *parser);

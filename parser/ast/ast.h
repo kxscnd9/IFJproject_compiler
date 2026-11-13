@@ -72,7 +72,7 @@ typedef struct ast_expression {
 } ASTExpression;
 
 typedef struct {
-    char *name;
+    ASTSymbolRef function;
     ASTExpression **arguments;
     size_t arg_count;
     size_t arg_capacity;
@@ -109,18 +109,13 @@ struct ast_statement {
 
     union {
         struct {
-            char *name;
-
-            // true -> var, false -> val
-            bool is_mutable;
+            ASTSymbolRef symbol;
             bool has_declared_type;
-            DataType declared_type;
-
             ASTValue *initializer;
         } variable_def;
 
         struct {
-            char *name;
+            ASTSymbolRef target;
             ASTValue *value;
         } assignment;
 
@@ -149,6 +144,9 @@ struct ast_statement {
 };
 
 struct ast_block {
+    SymTable *scope;
+    bool owns_scope;
+    
     ASTStatement **statements;
     size_t stmt_count;
     size_t stmt_capacity;
@@ -171,7 +169,7 @@ typedef struct {
 // function structure
 
 typedef struct {
-    char *name;
+    ASTSymbolRef symbol;
 
     bool is_main;
 
@@ -179,16 +177,16 @@ typedef struct {
     size_t param_count;
 
     bool has_return_type;
-    DataType return_type;
 
     SymTable *scope;
-
     ASTBody *body;
 } ASTFunction;
 
 // program root
 
 typedef struct ast_program {
+    SymTable *global_scope;
+
     ASTFunction *functions;
     size_t function_count;
 } ASTProgram;
@@ -209,7 +207,7 @@ void ast_expression_destroy (ASTExpression *expression);
 void ast_function_init (ASTFunction *function);
 void ast_function_clear (ASTFunction *function);
 
-ASTCall *ast_call_create (const char *name);
+ASTCall *ast_call_create (ASTSymbolRef function);
 int ast_call_append_arg (ASTCall *call, ASTExpression *argument);
 void ast_call_destroy(ASTCall *call);
 
