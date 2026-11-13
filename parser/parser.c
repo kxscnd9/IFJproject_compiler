@@ -698,7 +698,7 @@ static int parser_parse_value_after_id (Parser *parser, const char *name, ASTVal
         }
 
         *out_value = value;
-        return 0
+        return 0;
     }
 
     ASTSymbolRef reference = {0};
@@ -755,7 +755,7 @@ static int parser_parse_value (Parser *parser, ASTValue **out_value)
     }
 
     ASTValue *value = ast_value_create_expression(expression);
-    if (result == NULL) {
+    if (value == NULL) {
         ast_expression_destroy(expression);
         return 99;
     }
@@ -1015,6 +1015,12 @@ static int parser_parse_block (Parser *parser, size_t header_indent, bool create
 
         result = parser_parse_stmt(parser, &statement);
         if (result != 0) {
+            goto cleanup;
+        }
+
+        result = ast_block_append_stmt(block, statement);
+        if (result != 0) {
+            ast_stmt_destroy(statement);
             goto cleanup;
         }
 
