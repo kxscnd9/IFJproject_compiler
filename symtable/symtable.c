@@ -98,7 +98,7 @@ SymbolData *st_search(const SymTable *table, const char *key) {
 }
 
 // Inserts new symboll into the table, key exists = returns false
-bool st_insert(SymTable *table, const SymbolData *symbol) {
+bool st_insert(SymTable *table, SymbolData *symbol) {
     if (!table || !symbol || !symbol->key) {
         return false;
     }
