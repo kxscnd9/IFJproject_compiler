@@ -46,7 +46,7 @@ typedef struct SymTable {
 SymTable *st_create(size_t initial_size);
 // Insert new symbol into the table
 bool st_insert(SymTable *table, const char *key, SymbolType sym_type, DataType data_type);
-// Search for a symbol by key
+// Search for a symbol by key in this table
 SymbolData *st_search(const SymTable *table, const char *key);
 // Delete a symbol by key
 bool st_delete(SymTable *table,  const char *key);

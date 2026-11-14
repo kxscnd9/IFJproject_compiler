@@ -80,26 +80,17 @@ SymbolData *st_search(const SymTable *table, const char *key) {
     if (!table || !key){
         return NULL;
     }
-    const SymTable *current = table;
-    while (current) {
-        size_t index = hash(key, current->size);
-        size_t steps = current->size;
-        while (steps--) {
-            const SymTableItem *item = current->items + index;
-            // Stop - found unused slot
-            if (item->state == EMPTY) {
-                break;
-            }
-            // Found
-            if (item->state == TAKEN && strcmp(item->data.key, key) == 0) {
-                return (SymbolData *)&item->data;
-            }
-            index++;
-            if (index >= current->size) {
-                index = 0;
-            }
+    size_t index = hash(key, table->size);
+    for (size_t steps = 0; steps < table->size; steps++) {
+        const SymTableItem *item = table->items + index;
+        // Stop
+        if (item->state == EMPTY) {
+            return NULL;
         }
-        current = current->parent;
+        if (item->state == TAKEN && strcmp(item->data.key, key) == 0) {
+            return (SymbolData *)&item->data;
+        }
+        index = (index + 1) % table->size;
     }
     return NULL;
 }
