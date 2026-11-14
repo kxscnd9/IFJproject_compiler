@@ -71,7 +71,7 @@ SymTable *st_create(size_t initial_size) {
     table->size = real_size;
     table->count = 0;
     table->parent = NULL; // Initialize pointer parent
-    table->depth = 0;   // Initialize depth
+    table->block_id = 0;   // Initialize block ID
     return table;
 }
 

@@ -38,7 +38,7 @@ typedef struct SymTable {
     size_t size;
     size_t count;
     struct SymTable *parent; // pointer to parent
-    int depth; // depth of the table
+    int block_id; // number of the block this table  belongs to
 } SymTable;
 
 // There are more comments in the code of functions
