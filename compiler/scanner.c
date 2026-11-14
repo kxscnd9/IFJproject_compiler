@@ -595,7 +595,7 @@ struct token get_next_token(struct scanner *scanner)
 
                             if (scanner->current_char == '"')
                             {
-                                scanner->current_state = MULTI_STR;
+                                scanner->current_state = MULTI_BODY;
                                 break;
                             }
                             
@@ -673,25 +673,10 @@ struct token get_next_token(struct scanner *scanner)
                             scanner->current_char = get_next_char(scanner);
                             break;
 
-                        case MULTI_STR:
-            
-                            scanner->current_char = get_next_char(scanner);
-
-                            if (scanner->current_char == '"')
-                            {
-                                scanner->current_state = MULTI_END1;
-                                break;
-                            }
-                            else
-                            {
-                                append_char(&token, scanner->current_char);
-                                scanner->current_state = MULTI_BODY;
-                                scanner->current_char = get_next_char(scanner);
-                                break;
-                            }
-
                         case MULTI_BODY:
                             
+                            scanner->current_char = get_next_char(scanner);
+                        
                             while (scanner->current_char != '"' && 
                                    scanner->current_state != STATE_SINK)
                             {
@@ -719,6 +704,7 @@ struct token get_next_token(struct scanner *scanner)
                             }
 
                             append_char(&token, '"');
+                            append_char(&token, scanner->current_char);
                             scanner->current_state = MULTI_BODY;
                             break;  
 
@@ -728,13 +714,28 @@ struct token get_next_token(struct scanner *scanner)
 
                             if (scanner->current_char == '"')
                             {
-                                scanner->current_state = STR_END;
+                                scanner->current_state = MULTI_END3;
                                 break;
                             }
 
                             append_char(&token, '"');
                             append_char(&token, '"');
+                            append_char(&token, scanner->current_char);
                             scanner->current_state = MULTI_BODY;
+                            break;
+
+                        case MULTI_END3:
+
+                            scanner->current_char = get_next_char(scanner);
+
+                            while (scanner->current_char == '"')
+                            {
+                               append_char(&token, '"');
+                               scanner->current_char = get_next_char(scanner);
+                            }
+
+                            unget_char(scanner, scanner->current_char);
+                            scanner->current_state = STR_END;
                             break;
                         
                         case STR_END:

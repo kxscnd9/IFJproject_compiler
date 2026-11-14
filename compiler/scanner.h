@@ -94,10 +94,10 @@ enum fsm_state{
     STR2,
     BODY,
     BACKSLASH,
-    MULTI_STR,
     MULTI_BODY,
     MULTI_END1,
     MULTI_END2,
+    MULTI_END3,
     STR_END,
 
     // INT MACHINE STATES
