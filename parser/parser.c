@@ -99,8 +99,7 @@ static void parser_init(Parser *parser, struct scanner *scanner, ScopeTable *sco
         .value = NULL,
         .length = 0,
         .token_capacity = 0,
-        .indent_depth = 0,
-        .type = TOKEN_ANY,
+        .type = TOKEN_ANY
     };
 
     parser_advance(parser);
@@ -194,12 +193,6 @@ static int parser_get_function_symbol (Parser *parser, const char *name, ASTSymb
     };
 
     return 0;
-}
-
-
-static void parser_cleanup (Parser *parser)
-{
-    free_token (&parser->current);
 }
 
 static int parser_expect (Parser *parser, enum token_types expected)
@@ -845,13 +838,9 @@ static int parser_parse_variable_def (Parser *parser, ASTStatement **out_stateme
     }
 
     parser_skip_whitespace(parser);
-
-    bool has_declared_type = false;
     DataType type = T_INFERRED;
 
     if (parser->current.type == TOKEN_COLON) {
-        has_declared_type = true;
-
         parser_advance(parser);
         parser_skip_whitespace(parser);
 
@@ -907,7 +896,6 @@ static int parser_parse_variable_def (Parser *parser, ASTStatement **out_stateme
         .declaring_scope = scope
     };
 
-    statement->data.variable_def.has_declared_type = has_declared_type;
     statement->data.variable_def.initializer = initializer;
 
     *out_statement = statement;
@@ -1444,7 +1432,7 @@ int parser_function(struct scanner *scanner, struct ast_program **ast_out)
     result = 0;
 
     cleanup:
-        parser_cleanup(&parser);
+        free_token (&parser.current);
         ast_program_destroy(program);
         return result;
 }

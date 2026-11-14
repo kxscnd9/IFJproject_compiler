@@ -138,7 +138,6 @@ struct token {
     char *value;
     size_t length;
     size_t token_capacity;
-    size_t indent_depth;
     enum token_types type;
     bool has_newline;
 };

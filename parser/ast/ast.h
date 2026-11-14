@@ -112,7 +112,6 @@ struct ast_statement {
     union {
         struct {
             ASTSymbolRef symbol;
-            bool has_declared_type;
             ASTValue *initializer;
         } variable_def;
 
