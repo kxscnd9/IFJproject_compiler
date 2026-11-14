@@ -954,7 +954,12 @@ struct token get_next_token(struct scanner *scanner)
                             
                             else if (scanner->current_char == '_')
                             {
-                                scanner->current_state = STATE_SINK;
+                                scanner->current_char = get_next_char(scanner);
+                                if (!isdigit(scanner->current_char))
+                                {
+                                    scanner->current_state = STATE_SINK;
+                                }
+                                unget_char(scanner, scanner->current_char);
                                 break;
                             }
 
@@ -1017,7 +1022,12 @@ struct token get_next_token(struct scanner *scanner)
 
                             else if (scanner->current_char == '_')
                             {
-                                scanner->current_state = STATE_SINK;
+                                scanner->current_char = get_next_char(scanner);
+                                if (!isdigit(scanner->current_char))
+                                {
+                                    scanner->current_state = STATE_SINK;
+                                }
+                                unget_char(scanner, scanner->current_char);
                                 break;
                             }
 
