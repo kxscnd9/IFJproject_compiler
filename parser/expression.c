@@ -593,6 +593,8 @@ static bool expression_is_end (enum token_types token_type)
         case TOKEN_INDENTATION:
         case TOKEN_SEMICOLON:
         case TOKEN_EOF:
+        case TOKEN_THEN:
+        case TOKEN_DO:
             return true;
         default:
             return false;
