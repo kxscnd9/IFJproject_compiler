@@ -6,6 +6,9 @@
 #include <string.h>
 #include <stdio.h>
 
+static SymbolData tombstone_symbol;
+static SymbolData *const TOMBSTONE = &tombstone_symbol;
+
 // DJB2 hash function
 static size_t hash(const char *str, size_t size) {
     unsigned long h = 5381;
@@ -17,16 +20,15 @@ static size_t hash(const char *str, size_t size) {
 }
 
 // Insert symbol into hash table, returns true if successful, false if table is full
-static bool place(SymTableItem **items, size_t size, SymTableItem *item) {
-    size_t idx = hash(item->data.key, size);
+static bool place(SymbolData **items, size_t size, SymbolData *symbol) {
+    size_t idx = hash(symbol->key, size);
     for (size_t n = 0; n < size; n++) {
         if (items[idx] == NULL) {
-            items[idx] = item;
+            items[idx] = symbol;
             return true;
         }
-        if (items[idx]->state == DELETED) {
-            free(items[idx]);
-            items[idx] = item;
+        if (items[idx] == TOMBSTONE) {
+            items[idx] = symbol;
             return true;
         }
         idx = (idx + 1) % size;
@@ -36,14 +38,14 @@ static bool place(SymTableItem **items, size_t size, SymTableItem *item) {
 
 //Resize the hash table to a new size, rehashing all existing items
 static bool st_expand(SymTable *table, size_t new_size) {
-    SymTableItem **new_items = calloc(new_size, sizeof(SymTableItem *));
+    SymbolData **new_items = calloc(new_size, sizeof(SymbolData *));
     if (!new_items) {
         return false;
     }
     // Rehashin g all items
     for (size_t i = 0; i < table->size; i++) {
-        SymTableItem *it = table->items[i];
-        if (it->state == TAKEN) {
+        SymbolData *it = table->items[i];
+        if (it != NULL && it != TOMBSTONE) {
             place(new_items, new_size, it);
         }
     }
@@ -63,7 +65,7 @@ SymTable *st_create(size_t initial_size) {
     if (!table) {
         return NULL;
     }
-    table->items = calloc(real_size, sizeof(SymTableItem *));
+    table->items = calloc(real_size, sizeof(SymbolData *));
     if (!table->items) {
         free(table);
         return NULL;
@@ -82,13 +84,13 @@ SymbolData *st_search(const SymTable *table, const char *key) {
     }
     size_t index = hash(key, table->size);
     for (size_t steps = 0; steps < table->size; steps++) {
-        SymTableItem *item = table->items[index];
+        SymbolData *item = table->items[index];
         // Stop
         if (item == NULL) {
             return NULL;
         }
-        if (item->state == TAKEN && strcmp(item->data.key, key) == 0) {
-            return &item->data;
+        if (item != TOMBSTONE && strcmp(item->key, key) == 0) {
+            return item;
         }
         index = (index + 1) % table->size;
     }
@@ -111,28 +113,7 @@ bool st_insert(SymTable *table, const SymbolData *symbol) {
     if (table->count >= table->size) {
         return false;
     }
-    SymTableItem *item = malloc(sizeof(SymTableItem));
-    if (!item) {
-        return false;
-    }
-    // Copy
-    size_t len = strlen(symbol->key) + 1;
-    char *copy = malloc(len);
-    if (!copy){
-        free(item);
-        return false;
-    }
-    memcpy(copy, symbol->key, len);
-    item->data.key = copy;
-    item->data.sym_type = symbol->sym_type;
-    item->data.data_type = symbol->data_type;
-    item->data.block_id = symbol->block_id;
-    item->data.param_count = symbol->param_count;
-    item->state = TAKEN;
-
-    if (!place(table->items, table->size, item)) {
-        free(copy);
-        free(item);
+    if (!place(table->items, table->size, symbol)) {
         return false;
     }
     table->count++;
@@ -147,14 +128,14 @@ bool st_delete(SymTable *table, const char *key) {
     // hash postion for the key
     size_t pos = hash(key, table->size);
     for (size_t i = 0; i < table->size; i++) {
-        SymTableItem *slot = table->items[pos];
+        SymbolData *slot = table->items[pos];
         if (slot == NULL) {
             return false;
         }
-        if (slot->state == TAKEN && strcmp(slot->data.key, key) == 0) {
-            free(slot->data.key);
-            slot->data.key = NULL;
-            slot->state = DELETED;
+        if (slot != TOMBSTONE && strcmp(slot->key, key) == 0) {
+            free(slot->key);
+            free(slot);
+            table->items[pos] = TOMBSTONE;
             table->count--;
             return true;
         }
@@ -169,14 +150,14 @@ void st_destroy(SymTable *table) {
         return;
     }
     for (size_t i = 0; i < table->size; i++){
-        SymTableItem *it = table->items[i];
+        SymbolData *it = table->items[i];
         if (!it) {
             continue;
         }
-        if (it->state == TAKEN) {
-            free(it->data.key);
+        if (it != TOMBSTONE) {
+            free(it->key);
+            free(it);
         }
-        free(it);
     }
     free(table->items);
     free(table);
@@ -211,8 +192,8 @@ static void symbol_dump(SymbolData symbol) {
 
 void st_dump(SymTable *table) {
     for (size_t i = 0; i < table->size; i++) {
-        if (table->items[i] && table->items[i]->state == TAKEN) {
-            symbol_dump(table->items[i]->data);
+        if (table->items[i] && table->items[i] != TOMBSTONE) {
+            symbol_dump(*table->items[i]);
         }
     }
 }

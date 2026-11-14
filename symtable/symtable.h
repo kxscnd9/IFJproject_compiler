@@ -24,17 +24,17 @@ typedef struct {
 } SymbolData;
 
 // Slot state
-typedef enum {EMPTY = 0, TAKEN, DELETED } SlotStatus;
+// typedef enum {EMPTY = 0, TAKEN, DELETED } SlotStatus;
 
 // Item in the symbol table
-typedef struct {
+/* typedef struct {
     SymbolData data;
     SlotStatus state;
-} SymTableItem;
+} SymTableItem; */
 
 // Symbol table structure
 typedef struct SymTable {
-    SymTableItem **items; // Array of pointers to items
+    SymbolData **items; // Array of pointers to items
     size_t size;
     size_t count;
     struct SymTable *parent; // pointer to parent
