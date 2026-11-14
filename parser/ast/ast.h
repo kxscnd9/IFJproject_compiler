@@ -73,6 +73,8 @@ typedef struct ast_expression {
 
 typedef struct {
     ASTSymbolRef function;
+    bool is_builtin;
+
     ASTExpression **arguments;
     size_t arg_count;
     size_t arg_capacity;
@@ -207,7 +209,7 @@ void ast_expression_destroy (ASTExpression *expression);
 void ast_function_init (ASTFunction *function);
 void ast_function_clear (ASTFunction *function);
 
-ASTCall *ast_call_create (ASTSymbolRef function);
+ASTCall *ast_call_create (ASTSymbolRef function, bool is_builtin);
 int ast_call_append_arg (ASTCall *call, ASTExpression *argument);
 void ast_call_destroy(ASTCall *call);
 

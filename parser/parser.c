@@ -16,6 +16,50 @@
 #include <limits.h>
 #include <stdint.h>
 
+typedef struct {
+    const char *name;
+    DataType return_type;
+} ParserBuiltin;
+
+static const ParserBuiltin parser_builtins[] = {
+    {"print", T_UNIT},
+    {"readLine", T_STRING},
+    {"readInt", T_INT},
+    {"readDouble", T_DOUBLE},
+    {"toStr", T_STRING},
+    {"toInt", T_INT},
+    {"strLength", T_INT},
+    {"subStr", T_STRING},
+    {"ord", T_INT},
+    {"chr", T_STRING}
+};
+
+static const ParserBuiltin *parser_find_builtin (const char *name)
+{
+    size_t count = sizeof parser_builtins / sizeof parser_builtins[0];
+
+    for (size_t i = 0; i < count; i++) {
+        if (strcmp(parser_builtins[i].name, name) == 0) {
+            return &parser_builtins[i];
+        }
+    }
+
+    return NULL;
+}
+
+static int parser_register_builtins(SymTable *global_scope)
+{
+    size_t count = sizeof parser_builtins / sizeof parser_builtins[0];
+
+    for (size_t i = 0; i < count; i++) {
+        if (!st_insert(global_scope, parser_builtins[i].name, S_FUNC, parser_builtins[i].return_type)) {
+            return 99;
+        }
+    }
+
+    return 0;
+}
+
 void parser_advance(Parser *parser)
 {
     bool first_token = parser->current.type == TOKEN_ANY;
@@ -126,7 +170,11 @@ static int parser_get_function_symbol (Parser *parser, const char *name, ASTSymb
     SymbolData *symbol = st_search(global_scope, name);
 
     if (symbol == NULL) {
-        if (!st_insert(global_scope, name, S_FUNC, T_INFERRED)) {
+        const ParserBuiltin *builtin = parser_find_builtin(name);
+
+        DataType return_type = builtin != NULL ? builtin->return_type : T_INFERRED;
+
+        if (!st_insert(global_scope, name, S_FUNC, return_type)) {
             return 99;
         }
 
@@ -172,9 +220,10 @@ static void parser_skip_whitespace (Parser *parser)
     }
 }
 
-static void parser_skip_top_level_space (Parser *parser)
+static void parser_skip_layout(Parser *parser)
 {
-    while (parser->current.type == TOKEN_WHITESPACE || parser->current.type == TOKEN_TAB || parser->current.type == TOKEN_NEWLINE) {
+    while (parser->current.type == TOKEN_WHITESPACE || parser->current.type == TOKEN_TAB ||
+        parser->current.type == TOKEN_NEWLINE || parser->current.type == TOKEN_INDENTATION) {
         parser_advance(parser);
     }
 }
@@ -582,9 +631,13 @@ static int parser_parse_main_annotation_opt (Parser *parser, bool *out_is_main)
 
     parser_skip_whitespace(parser);
 
-    if (parser->current.type == TOKEN_NEWLINE) {
-        parser_advance(parser);
-        parser_skip_top_level_space(parser);
+    if (parser->current.type == TOKEN_NEWLINE || parser->current.type == TOKEN_INDENTATION) {
+        parser_skip_layout(parser);
+
+        if (parser->current.type != TOKEN_DEF || !parser->at_line_start || parser->line_indent != 0) {
+            fprintf(stderr, "\n[PARSER]\nExpected a top-level function after @main.\n");
+            return 2;
+        }
     }
 
     return 0;
@@ -599,7 +652,9 @@ static int parser_parse_call (Parser *parser, ASTSymbolRef function, ASTCall **o
         return result;
     }
 
-    ASTCall *call = ast_call_create(function);
+    bool is_builtin = parser_find_builtin(function.symbol->key) != NULL;
+
+    ASTCall *call = ast_call_create(function, is_builtin);
     if (call == NULL) {
         return 99;
     }
@@ -865,10 +920,127 @@ static bool parser_at_stmt_end (const Parser *parser)
         parser->current.type == TOKEN_SEMICOLON || parser->current.type == TOKEN_EOF;
 }
 
+static int parser_parse_block (Parser *parser, size_t header_indent, bool create_scope, ASTBlock **out_block);
+
+static int parser_parse_while (Parser *parser, ASTStatement **out_statement)
+{
+    *out_statement = NULL;
+    size_t header_indent = parser->line_indent;
+
+    int result = parser_expect(parser, TOKEN_WHILE);
+    if (result != 0) {
+        return result;
+    }
+
+    parser_skip_whitespace(parser);
+
+    ASTStatement *statement = ast_stmt_create(AST_STMT_WHILE);
+    if (statement == NULL) {
+        return 99;
+    }
+
+    result = expression_parse(parser, &statement->data.while_stmt.condition);
+    if (result != 0) {
+        goto cleanup;
+    }
+
+    result = parser_expect(parser, TOKEN_DO);
+    if (result != 0) {
+        goto cleanup;
+    }
+
+    parser_skip_whitespace(parser);
+
+    result = parser_parse_block(parser, header_indent, true, &statement->data.while_stmt.body);
+    if (result != 0) {
+        goto cleanup;
+    }
+
+    *out_statement = statement;
+    return 0;
+
+    cleanup :
+        ast_stmt_destroy(statement);
+        return result;
+}
+
+static int parser_parse_if (Parser *parser, ASTStatement **out_statement)
+{
+    *out_statement = NULL;
+    size_t header_indent = parser->line_indent;
+
+    int result = parser_expect(parser, TOKEN_IF);
+    if (result != 0) {
+        return result;
+    }
+
+    parser_skip_whitespace(parser);
+
+    ASTStatement *statement = ast_stmt_create(AST_STMT_IF);
+    if (statement == NULL) {
+        return 99;
+    }
+
+    result = expression_parse(parser, &statement->data.if_stmt.condition);
+    if (result != 0) {
+        goto cleanup;
+    }
+    
+    result = parser_expect(parser, TOKEN_THEN);
+    if (result != 0) {
+        goto cleanup;
+    }
+
+    parser_skip_whitespace(parser);
+
+    result = parser_parse_block(parser, header_indent, true, &statement->data.if_stmt.then_branch);
+    if (result != 0) {
+        goto cleanup;
+    }
+
+    if (parser->current.type != TOKEN_ELSE || !parser->at_line_start || parser->line_indent != header_indent) {
+        fprintf(stderr, "\n[PARSER]\nExpected else indent to be aligned with matching if.\n");
+        result = 2;
+        goto cleanup;
+    }
+
+    result = parser_expect(parser, TOKEN_ELSE);
+    if (result != 0) {
+        goto cleanup;
+    }
+    
+    parser_skip_whitespace(parser);
+
+    result = parser_parse_block(parser, header_indent, true, &statement->data.if_stmt.else_branch);
+    if (result != 0) {
+        goto cleanup;
+    }
+
+    *out_statement = statement;
+    return 0;
+
+    cleanup:
+        ast_stmt_destroy(statement);
+        return result;
+}
+
+
 static int parser_parse_stmt (Parser *parser, ASTStatement **out_statement)
 {
     *out_statement = NULL;
     parser_skip_whitespace(parser);
+
+    if (parser->at_line_start && parser->current.type == TOKEN_MINUS) {
+        return 2;
+    }
+
+    if (parser->current.type == TOKEN_IF) {
+        return parser_parse_if(parser, out_statement);
+    }
+
+    if (parser->current.type == TOKEN_WHILE) {
+        return parser_parse_while(parser, out_statement);
+    }
 
     if (parser->current.type == TOKEN_VAL || parser->current.type == TOKEN_VAR) {
         return parser_parse_variable_def(parser, out_statement);
@@ -968,14 +1140,6 @@ static int parser_parse_stmt (Parser *parser, ASTStatement **out_statement)
     return 0;
 }
 
-static void parser_skip_layout(Parser *parser)
-{
-    while (parser->current.type == TOKEN_WHITESPACE || parser->current.type == TOKEN_TAB ||
-        parser->current.type == TOKEN_NEWLINE || parser->current.type == TOKEN_INDENTATION) {
-        parser_advance(parser);
-    }
-}
-
 static int parser_parse_block (Parser *parser, size_t header_indent, bool create_scope, ASTBlock **out_block)
 {
     *out_block = NULL;
@@ -1027,6 +1191,10 @@ static int parser_parse_block (Parser *parser, size_t header_indent, bool create
         parser_skip_whitespace(parser);
 
         if (parser->current.type == TOKEN_SEMICOLON) {
+            if (parser->at_line_start) {
+                result = 2;
+                goto cleanup;
+            }
             parser_advance(parser);
             parser_skip_whitespace(parser);
 
@@ -1080,6 +1248,29 @@ static int parser_parse_block (Parser *parser, size_t header_indent, bool create
         return result;
 }
 
+static int parser_parse_oneline_body(Parser *parser, ASTValue **out_value)
+{
+    *out_value = NULL;
+    ASTValue *value = NULL;
+
+    int result = parser_parse_value(parser, &value);
+    if (result != 0) {
+        return result;
+    }
+
+    parser_skip_whitespace(parser);
+
+    if (parser->current.type != TOKEN_NEWLINE && parser->current.type != TOKEN_INDENTATION && parser->current.type != TOKEN_EOF) {
+        fprintf(stderr, "\n[PARSER]\nExpected end of line after function body.\n");
+        ast_value_destroy(value);
+        return 2;
+    }
+
+    *out_value = value;
+    return 0;
+}
+
+
 static int parser_parse_body (Parser *parser, size_t header_indent, ASTBody **out_body)
 {
     *out_body = NULL;
@@ -1118,33 +1309,15 @@ static int parser_parse_body (Parser *parser, size_t header_indent, ASTBody **ou
     return 0;
 }
 
-static int parser_parse_oneline_body(Parser *parser, ASTValue **out_value)
-{
-    *out_value = NULL;
-    ASTValue *value = NULL;
-
-    int result = parser_parse_value(parser, &value);
-    if (result != 0) {
-        return result;
-    }
-
-    parser_skip_whitespace(parser);
-
-    if (parser->current.type != TOKEN_NEWLINE && parser->current.type != TOKEN_INDENTATION && parser->current.type != TOKEN_EOF) {
-        fprintf(stderr, "\n[PARSER]\nExpected end of line after function body.\n");
-        ast_value_destroy(value);
-        return 2;
-    }
-
-    *out_value = value;
-    return 0;
-}
-
 int parser_parse_function (Parser *parser, ASTFunction *out_function)
 {
     if (parser == NULL || out_function == NULL || parser->scopes == NULL ||
         parser->scopes->stack == NULL) {
         return 99;
+    }
+
+    if (!parser->at_line_start || parser->line_indent != 0) {
+        return 2;
     }
 
     bool is_main = false;
@@ -1185,6 +1358,95 @@ int parser_parse_function (Parser *parser, ASTFunction *out_function)
         scope_table_exit_scope(parser->scopes);
         ast_function_clear(&function);
         return result; 
+}
+
+int parser_function (struct scanner *scanner, struct ast_program **ast_out)
+{
+    if (ast_out == NULL) {
+        return 99;
+    }
+
+    *ast_out = NULL;
+
+    if (scanner == NULL) {
+        return 99;
+    }
+
+    ScopeTable scopes = scope_table_create();
+    if (scopes.stack == NULL) {
+        return 99;
+    }
+
+    ASTProgram *program = ast_program_create();
+    if (program == NULL) {
+        st_destroy(scopes.stack);
+        return 99;
+    }
+
+    program->global_scope = scopes.stack;
+    int result = parser_register_builtins(program->global_scope);
+    if (result != 0) {
+        ast_program_destroy(program);
+        return result;
+    }
+
+    Parser parser;
+    parser_init(&parser, scanner, &scopes);
+
+    parser_skip_layout(&parser);
+
+    if (parser.current.type == TOKEN_ERR) {
+        result = 1;
+        goto cleanup;
+    }
+
+    result = parser_parse_prologue_content(&parser);
+    if (result != 0) {
+        goto cleanup;
+    }
+
+    while (true) {
+        parser_skip_layout(&parser);
+
+        if (parser.current.type == TOKEN_EOF) {
+            break;
+        }
+
+        if (parser.current.type == TOKEN_ERR) {
+            result = 1;
+            goto cleanup;
+        }
+
+        if (parser.current.type != TOKEN_DEF && parser.current.type != TOKEN_AT) {
+            fprintf(stderr, "\n[PARSER]\nExpected a function definition.\n");
+            result = 2;
+            goto cleanup;
+        }
+
+        ASTFunction function;
+        ast_function_init(&function);
+
+        result = parser_parse_function(&parser, &function);
+        if (result != 0) {
+            ast_function_clear(&function);
+            goto cleanup;
+        }
+
+        result = ast_program_append_function(program, &function);
+        if (result != 0) {
+            ast_function_clear(&function);
+            goto cleanup;
+        }
+    }
+
+    *ast_out = program;
+    program = NULL;
+    result = 0;
+
+    cleanup:
+        parser_cleanup(&parser);
+        ast_program_destroy(program);
+        return result;
 }
 
 
