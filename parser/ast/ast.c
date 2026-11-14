@@ -248,7 +248,7 @@ void ast_program_destroy (ASTProgram *program)
    free(program);
 }
 
-ASTCall *ast_call_create (ASTSymbolRef function)
+ASTCall *ast_call_create (ASTSymbolRef function, bool is_builtin)
 {
    if (function.symbol == NULL || function.declaring_scope == NULL || function.symbol->sym_type != S_FUNC) {
       return NULL;
@@ -261,6 +261,7 @@ ASTCall *ast_call_create (ASTSymbolRef function)
 
    *call = (ASTCall) {
       .function = function,
+      .is_builtin = is_builtin,
       .arguments = NULL,
       .arg_count = 0,
       .arg_capacity = 0
