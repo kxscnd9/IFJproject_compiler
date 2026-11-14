@@ -22,16 +22,16 @@ typedef struct {
 } ParserBuiltin;
 
 static const ParserBuiltin parser_builtins[] = {
-    {"print", T_UNIT},
-    {"readLine", T_STRING},
-    {"readInt", T_INT},
-    {"readDouble", T_DOUBLE},
-    {"toStr", T_STRING},
-    {"toInt", T_INT},
-    {"strLength", T_INT},
-    {"subStr", T_STRING},
-    {"ord", T_INT},
-    {"chr", T_STRING}
+    {"print",      T_UNIT   },
+    {"readLine",   T_STRING },
+    {"readInt",    T_INT    },
+    {"readDouble", T_DOUBLE },
+    {"toStr",      T_STRING },
+    {"toInt",      T_INT    },
+    {"strLength",  T_INT    },
+    {"subStr",     T_STRING },
+    {"ord",        T_INT    },
+    {"chr",        T_STRING }
 };
 
 static const ParserBuiltin *parser_find_builtin (const char *name)
@@ -1357,10 +1357,10 @@ int parser_parse_function (Parser *parser, ASTFunction *out_function)
     cleanup:
         scope_table_exit_scope(parser->scopes);
         ast_function_clear(&function);
-        return result; 
+        return result;
 }
 
-int parser_function (struct scanner *scanner, struct ast_program **ast_out)
+int parser_function(struct scanner *scanner, struct ast_program **ast_out)
 {
     if (ast_out == NULL) {
         return 99;
