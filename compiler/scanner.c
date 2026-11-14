@@ -66,7 +66,6 @@ void init_scanner(struct scanner *scanner, FILE *input)
 void init_token(struct token *token)
 {
     token->length = 0;
-    token->indent_depth = 0;
     token->token_capacity = TOKEN_INITIAL_CAPACITY;
     token->has_newline = false;
     char *temp = malloc(token->token_capacity);
@@ -875,7 +874,6 @@ struct token get_next_token(struct scanner *scanner)
                     break;
                 }
 
-                token.indent_depth = scanner->physical_line_indent;
                 enum token_types type;
 
                 // Inside parentheses, line break == whitespace, outside just leave NEWLINE/INDENT interface

@@ -663,16 +663,32 @@ static int expression_create_operand (Parser *parser, const struct token *token,
             expression = ast_expression_create_string(token->value);
             break;
         
-        case TOKEN_ID:
+        case TOKEN_ID: {
             ASTSymbolRef reference = {0};
 
             int result = parser_resolve_variable(parser->scopes, token->value, &reference);
             if (result != 0) {
+                if (result == 3 || result == 6) {
+                    parser_advance(parser);
+
+                    while (parser->current.type == TOKEN_WHITESPACE || parser->current.type == TOKEN_TAB) {
+                        parser_advance(parser);
+                    }
+
+                    if (parser->current.type == TOKEN_OPEN_BRACKET) {
+                        return 2;
+                    }
+
+                    if (parser->current.type == TOKEN_ERR) {
+                        return 1;
+                    }
+                }
                 return result;
             }
 
             expression = ast_expression_create_id(reference);
             break;
+        }
         
         default:
             return 2;
@@ -933,28 +949,6 @@ int expression_parse_from_first (Parser *parser, ASTExpression *first, ASTExpres
             
             input_terminal = PREC_END;
         } else {
-            switch (parser->current.type) {
-                case TOKEN_INT_LITERAL:
-                case TOKEN_DOUBLE_LITERAL:
-                case TOKEN_STRING_LITERAL:
-                case TOKEN_ID:
-                case TOKEN_PLUS:
-                case TOKEN_MINUS:
-                case TOKEN_MULTIPLY:
-                case TOKEN_DIVIDE:
-                case TOKEN_OPEN_BRACKET:
-                case TOKEN_CLOSE_BRACKET:
-                case TOKEN_LESS:
-                case TOKEN_LESS_EQUAL:
-                case TOKEN_GREATER:
-                case TOKEN_GREATER_EQUAL:
-                case TOKEN_EQUAL:
-                case TOKEN_NOT_EQUAL:
-                    break;
-                default:
-                    result = 2;
-                    goto sw_cleanup;
-            }
 
             if (!expression_token_to_terminal(parser->current.type, expect_operand, &input_terminal)) {
                 result = 2;
@@ -1067,9 +1061,8 @@ int expression_parse_from_first (Parser *parser, ASTExpression *first, ASTExpres
         parser_advance(parser);
     }
     
-    sw_cleanup:
-        expression_stack_clear(&stack);
-        return result;
+    expression_stack_clear(&stack);
+    return result;
 }
 
 int expression_parse (Parser *parser, ASTExpression **out_expression) {

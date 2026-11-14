@@ -356,7 +356,6 @@ ASTStatement *ast_stmt_create (ASTStatementKind kind)
          *statement = (ASTStatement) {
             .kind = kind, .data.variable_def = {
                .symbol = {0},
-               .has_declared_type = false,
                .initializer = NULL
             },
          };
