@@ -14,11 +14,15 @@
 // Three Address Code (TAC) Intermediate Representation
 // Heavily inspired by chapter 6 in the dragon Compiler book
 
+typedef struct IR IR;
+typedef struct IR_Context IR_Context;
+
 typedef enum AddressKind {
     Addr_None = 0,
     Addr_Name,
     Addr_Constant,
     Addr_Temp,
+    Addr_Label, // Helper
 } AddressKind;
 
 typedef enum ConstantKind {
@@ -43,8 +47,16 @@ typedef struct Address {
         SymbolData* name;
         AddressConstant constant;
         uint64_t temp;
+        uint64_t label;
     } as;
 } Address;
+
+Address address_name(SymbolData* name_symbol);
+Address address_int_constant(int32_t int_constant);
+Address address_double_constant(double double_constant);
+Address address_string_constant(char* string_constant);
+Address address_temp(IR_Context* ctx);
+Address address_label(IR_Context* ctx);
 
 typedef struct IR_Context {
     uint64_t temp_id;
@@ -80,13 +92,21 @@ typedef struct Instruction {
     Address result, arg1, arg2;
 } Instruction;
 
+Instruction instruction_binary(Address result, BinaryOperation op, Address arg1, Address arg2);
+Instruction instruction_copy(Address dest, Address source);
+Instruction instruction_label(IR_Context* ctx);
+Instruction instruction_uncond_jmp(IR_Context* ctx);
+Instruction instruction_cond_jmp(Address cond, IR_Context* ctx);
+Instruction instruction_funcall(Address result, Address fun_name, Address param_count);
+Instruction instruction_param(Address param);
+
 typedef struct IR {
     SymbolData* function_symbol;
     IR_Context ctx;
 
     Instruction* instructions;
-    size_t ist_len;
-    size_t ist_cap;
+    size_t len;
+    size_t cap;
 } IR;
 
 #endif//IR_H__
