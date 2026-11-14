@@ -17,16 +17,16 @@ static size_t hash(const char *str, size_t size) {
 }
 
 // Insert symbol into hash table, returns true if successful, false if table is full
-static bool place(SymTableItem *items, size_t size, char *key, SymbolType sym_type, DataType data_type, uint8_t block_id, size_t param_count) {
-    size_t idx = hash(key, size);
+static bool place(SymTableItem **items, size_t size, SymTableItem *item) {
+    size_t idx = hash(item->data.key, size);
     for (size_t n = 0; n < size; n++) {
-        if (items[idx].state != TAKEN) {
-            items[idx].data.key = key;
-            items[idx].data.sym_type = sym_type;
-            items[idx].data.data_type = data_type;
-            items[idx].data.block_id = block_id;
-            items[idx].data.param_count = param_count;
-            items[idx].state = TAKEN;
+        if (items[idx] == NULL) {
+            items[idx] = item;
+            return true;
+        }
+        if (items[idx]->state == DELETED) {
+            free(items[idx]);
+            items[idx] = item;
             return true;
         }
         idx = (idx + 1) % size;
@@ -36,15 +36,15 @@ static bool place(SymTableItem *items, size_t size, char *key, SymbolType sym_ty
 
 //Resize the hash table to a new size, rehashing all existing items
 static bool st_expand(SymTable *table, size_t new_size) {
-    SymTableItem *new_items = calloc(new_size, sizeof(SymTableItem));
+    SymTableItem **new_items = calloc(new_size, sizeof(SymTableItem *));
     if (!new_items) {
         return false;
     }
     // Rehashin g all items
     for (size_t i = 0; i < table->size; i++) {
-        SymTableItem *it = &table->items[i];
+        SymTableItem *it = table->items[i];
         if (it->state == TAKEN) {
-            place(new_items, new_size, it->data.key, it->data.sym_type, it->data.data_type, it->data.block_id, it->data.param_count);
+            place(new_items, new_size, it);
         }
     }
     free(table->items);
@@ -63,7 +63,7 @@ SymTable *st_create(size_t initial_size) {
     if (!table) {
         return NULL;
     }
-    table->items = calloc(real_size, sizeof(SymTableItem));
+    table->items = calloc(real_size, sizeof(SymTableItem *));
     if (!table->items) {
         free(table);
         return NULL;
@@ -82,13 +82,13 @@ SymbolData *st_search(const SymTable *table, const char *key) {
     }
     size_t index = hash(key, table->size);
     for (size_t steps = 0; steps < table->size; steps++) {
-        const SymTableItem *item = table->items + index;
+        SymTableItem *item = table->items[index];
         // Stop
-        if (item->state == EMPTY) {
+        if (item == NULL) {
             return NULL;
         }
         if (item->state == TAKEN && strcmp(item->data.key, key) == 0) {
-            return (SymbolData *)&item->data;
+            return &item->data;
         }
         index = (index + 1) % table->size;
     }
@@ -100,18 +100,9 @@ bool st_insert(SymTable *table, const char *key, SymbolType sym_type, DataType d
     if (!table || !key) {
         return false;
     }
-    // Check if the key already exists
-    size_t check_idx = hash(key, table->size);
-    size_t check_steps = table->size;
-    while (check_steps--) {
-        const SymTableItem *item = table->items + check_idx;
-        if (item->state == EMPTY) {
-            break;
-        }
-        if (item->state == TAKEN && strcmp(item->data.key, key) == 0) {
-            return false;
-        }
-        check_idx = (check_idx + 1) % table->size;
+    // Key already exists --> fail
+    if (st_search(table, key)) {
+        return false;
     }
     // Update the table size if load factor > 75%
     if ((double)(table->count + 1) / (double)table->size > 0.75){
@@ -120,20 +111,32 @@ bool st_insert(SymTable *table, const char *key, SymbolType sym_type, DataType d
     if (table->count >= table->size) {
         return false;
     }
+    SymTableItem *item = malloc(sizeof(SymTableItem));
+    if (!item) {
+        return false;
+    }
     // Copy
     size_t len = strlen(key) + 1;
     char *copy = malloc(len);
     if (!copy){
+        free(item);
         return false;
     }
     memcpy(copy, key, len);
-    bool ok = place(table->items, table->size, copy, sym_type, data_type, 0, 0);
-    if (ok) {
-        table->count++;
-    } else {
+    item->data.key = copy;
+    item->data.sym_type = sym_type;
+    item->data.data_type = data_type;
+    item->data.block_id = 0;
+    item->data.param_count = 0;
+    item->state = TAKEN;
+
+    if (!place(table->items, table->size, item)) {
         free(copy);
+        free(item);
+        return false;
     }
-    return ok;
+    table->count++;
+    return true;
 }
 
 // Deletes a symbol from the table by its key, return trie if found and deleted
@@ -143,28 +146,21 @@ bool st_delete(SymTable *table, const char *key) {
     }
     // hash postion for the key
     size_t pos = hash(key, table->size);
-    bool removed = false;
-    for (size_t i = 0; i < table->size && !removed; i++) {
-        SymTableItem *slot = &table->items[pos];
-        switch (slot->state) {
-            case EMPTY :
-                return false;
-            case TAKEN:
-                if (strcmp(slot->data.key, key) == 0) {
-                    free(slot->data.key);
-                    slot->data.key = NULL;
-                    slot->state = DELETED;
-                    table->count--;
-                    removed = true;
-                }
-                break;
-            case DELETED:
-            default:
-                break;
+    for (size_t i = 0; i < table->size; i++) {
+        SymTableItem *slot = table->items[pos];
+        if (slot == NULL) {
+            return false;
+        }
+        if (slot->state == TAKEN && strcmp(slot->data.key, key) == 0) {
+            free(slot->data.key);
+            slot->data.key = NULL;
+            slot->state = DELETED;
+            table->count--;
+            return true;
         }
         pos = (pos + 1) % table->size;
     }
-    return removed;
+    return false;
 }
 
 // Frees the whole symbol table and ll allocated entries
@@ -173,9 +169,14 @@ void st_destroy(SymTable *table) {
         return;
     }
     for (size_t i = 0; i < table->size; i++){
-        if (table->items[i].state == TAKEN) {
-            free(table->items[i].data.key);
+        SymTableItem *it = table->items[i];
+        if (!it) {
+            continue;
         }
+        if (it->state == TAKEN) {
+            free(it->data.key);
+        }
+        free(it);
     }
     free(table->items);
     free(table);
@@ -210,8 +211,8 @@ static void symbol_dump(SymbolData symbol) {
 
 void st_dump(SymTable *table) {
     for (size_t i = 0; i < table->size; i++) {
-        if (table->items[i].state == TAKEN) {
-            symbol_dump(table->items[i].data);
+        if (table->items[i] && table->items[i]->state == TAKEN) {
+            symbol_dump(table->items[i]->data);
         }
     }
 }

@@ -34,7 +34,7 @@ typedef struct {
 
 // Symbol table structure
 typedef struct SymTable {
-    SymTableItem *items;
+    SymTableItem **items; // Array of pointers to items
     size_t size;
     size_t count;
     struct SymTable *parent; // pointer to parent
