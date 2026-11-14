@@ -83,6 +83,7 @@ typedef enum BinaryOperation {
     Op_Gt, // Op_Gte shouldnt be necessary since it lowers to Gt Eq
     Op_Lt, // Lte same as Gte
     Op_Eq, // Not_Eq same ast Gte, Lte shoudl be Eq Not
+    Op_Not,
 } BinaryOperation;
 
 // Representation of a TAC Quadruplet
@@ -94,9 +95,9 @@ typedef struct Instruction {
 
 Instruction instruction_binary(Address result, BinaryOperation op, Address arg1, Address arg2);
 Instruction instruction_copy(Address dest, Address source);
-Instruction instruction_label(IR_Context* ctx);
-Instruction instruction_uncond_jmp(IR_Context* ctx);
-Instruction instruction_cond_jmp(Address cond, IR_Context* ctx);
+Instruction instruction_label(Address lbl);
+Instruction instruction_uncond_jmp(Address lbl);
+Instruction instruction_cond_jmp(Address cond, Address if_true_label, Address if_false_lbl);
 Instruction instruction_funcall(Address result, Address fun_name, Address param_count);
 Instruction instruction_param(Address param);
 

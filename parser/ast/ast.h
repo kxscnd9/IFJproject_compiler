@@ -148,7 +148,7 @@ struct ast_statement {
 struct ast_block {
     SymTable *scope;
     bool owns_scope;
-    
+
     ASTStatement **statements;
     size_t stmt_count;
     size_t stmt_capacity;
