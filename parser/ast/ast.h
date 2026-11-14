@@ -11,19 +11,12 @@
 
 #include <stddef.h>
 
-typedef enum {
-    AST_TYPE_INT,
-    AST_TYPE_DOUBLE,
-    AST_TYPE_STRING,
-    AST_TYPE_UNIT,
-} ASTType;
-
-// function parameter
+#include "../../symtable/symtable.h"
 
 typedef struct {
-    char *name;
-    ASTType type;
-} ASTParameter;
+    SymbolData *symbol;
+    SymTable *declaring_scope;
+} ASTSymbolRef;
 
 // expression node types
 
@@ -63,7 +56,7 @@ typedef struct ast_expression {
         double double_value;
 
         char *string_value;
-        char *identifier;
+        ASTSymbolRef identifier;
 
         struct {
             ASTOperator operator;
@@ -79,7 +72,7 @@ typedef struct ast_expression {
 } ASTExpression;
 
 typedef struct {
-    char *name;
+    ASTSymbolRef function;
     ASTExpression **arguments;
     size_t arg_count;
     size_t arg_capacity;
@@ -116,18 +109,13 @@ struct ast_statement {
 
     union {
         struct {
-            char *name;
-
-            // true -> var, false -> val
-            bool is_mutable;
+            ASTSymbolRef symbol;
             bool has_declared_type;
-            ASTType declared_type;
-
             ASTValue *initializer;
         } variable_def;
 
         struct {
-            char *name;
+            ASTSymbolRef target;
             ASTValue *value;
         } assignment;
 
@@ -156,6 +144,9 @@ struct ast_statement {
 };
 
 struct ast_block {
+    SymTable *scope;
+    bool owns_scope;
+    
     ASTStatement **statements;
     size_t stmt_count;
     size_t stmt_capacity;
@@ -178,22 +169,24 @@ typedef struct {
 // function structure
 
 typedef struct {
-    char *name;
+    ASTSymbolRef symbol;
 
     bool is_main;
 
-    ASTParameter *params;
+    SymbolData **params;
     size_t param_count;
 
     bool has_return_type;
-    ASTType return_type;
 
+    SymTable *scope;
     ASTBody *body;
 } ASTFunction;
 
 // program root
 
 typedef struct ast_program {
+    SymTable *global_scope;
+
     ASTFunction *functions;
     size_t function_count;
 } ASTProgram;
@@ -206,7 +199,7 @@ ASTExpression *ast_expression_create_unit (void);
 ASTExpression *ast_expression_create_int (int value);
 ASTExpression *ast_expression_create_double (double value);
 ASTExpression *ast_expression_create_string (const char *value);
-ASTExpression *ast_expression_create_id (const char *name);
+ASTExpression *ast_expression_create_id (ASTSymbolRef reference);
 ASTExpression *ast_expression_create_unary (ASTOperator op, ASTExpression *operand);
 ASTExpression *ast_expression_create_binary (ASTOperator op, ASTExpression *left, ASTExpression *right);
 void ast_expression_destroy (ASTExpression *expression);
@@ -214,7 +207,7 @@ void ast_expression_destroy (ASTExpression *expression);
 void ast_function_init (ASTFunction *function);
 void ast_function_clear (ASTFunction *function);
 
-ASTCall *ast_call_create (const char *name);
+ASTCall *ast_call_create (ASTSymbolRef function);
 int ast_call_append_arg (ASTCall *call, ASTExpression *argument);
 void ast_call_destroy(ASTCall *call);
 

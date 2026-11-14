@@ -20,8 +20,7 @@ ASTProgram *ast_program_create (void)
        return NULL;
    }
 
-   program->functions = NULL;
-   program->function_count = 0;
+   *program = (ASTProgram) {0};
 
    return program;
 }
@@ -132,21 +131,19 @@ ASTExpression *ast_expression_create_string (const char *value)
    return expression;
 }
 
-ASTExpression *ast_expression_create_id (const char *name)
+ASTExpression *ast_expression_create_id (ASTSymbolRef reference)
 {
-   ASTExpression *expression = malloc(sizeof *expression);
+   if (reference.symbol == NULL || reference.declaring_scope == NULL) {
+      return NULL;
+   }
+
+   ASTExpression *expression = malloc (sizeof *expression);
    if (expression == NULL) {
       return NULL;
    }
 
-   char *copy = ast_copy_text(name);
-   if (copy == NULL) {
-      free(expression);
-      return NULL;
-   }
-
    expression->type = AST_EXPR_ID;
-   expression->data.identifier = copy;
+   expression->data.identifier = reference;
 
    return expression;
 }
@@ -182,17 +179,7 @@ ASTExpression *ast_expression_create_binary (ASTOperator op, ASTExpression *left
 
 void ast_function_init (ASTFunction *function)
 {
-   function->name = NULL;
-
-   function->is_main = false;
-
-   function->params = NULL;
-   function->param_count = 0;
-
-   function->has_return_type = false;
-   function->return_type = AST_TYPE_UNIT;
-
-   function->body = NULL;
+   *function = (ASTFunction) {0};
 }
 
 void ast_expression_destroy (ASTExpression *expression)
@@ -212,7 +199,6 @@ void ast_expression_destroy (ASTExpression *expression)
          break;
 
       case AST_EXPR_ID:
-         free(expression->data.identifier);
          break;
 
       case AST_EXPR_UNARY:
@@ -234,15 +220,12 @@ void ast_function_clear (ASTFunction *function)
       return;
    }
 
-   free(function->name);
-
-   for (size_t i = 0; i < function->param_count; i++) {
-       free(function->params[i].name);
+   ast_body_destroy(function->body);
+   free(function->params);
+   if (function->scope != NULL) {
+      st_destroy(function->scope);
    }
 
-   free(function->params);
-
-   ast_body_destroy(function->body);
    ast_function_init(function);
 }
 
@@ -257,23 +240,31 @@ void ast_program_destroy (ASTProgram *program)
    }
 
    free(program->functions);
+
+   if (program->global_scope != NULL) {
+      st_destroy(program->global_scope);
+   }
+
    free(program);
 }
 
-ASTCall *ast_call_create (const char *name)
+ASTCall *ast_call_create (ASTSymbolRef function)
 {
+   if (function.symbol == NULL || function.declaring_scope == NULL || function.symbol->sym_type != S_FUNC) {
+      return NULL;
+   }
+
    ASTCall *call = malloc(sizeof *call);
    if (call == NULL) {
       return NULL;
    }
 
-   *call = (ASTCall) {0};
-
-   call->name = ast_copy_text(name);
-   if (call->name == NULL) {
-      free(call);
-      return NULL;
-   }
+   *call = (ASTCall) {
+      .function = function,
+      .arguments = NULL,
+      .arg_count = 0,
+      .arg_capacity = 0
+   };
 
    return call;
 }
@@ -300,7 +291,6 @@ void ast_call_destroy (ASTCall *call)
       return;
    }
 
-   free (call->name);
    for (size_t i = 0; i < call->arg_count; i++) {
       ast_expression_destroy(call->arguments[i]);
    }
@@ -364,10 +354,8 @@ ASTStatement *ast_stmt_create (ASTStatementKind kind)
       case AST_STMT_VARIABLE_DEF:
          *statement = (ASTStatement) {
             .kind = kind, .data.variable_def = {
-               .name = NULL,
-               .is_mutable = false,
+               .symbol = {0},
                .has_declared_type = false,
-               .declared_type = AST_TYPE_UNIT,
                .initializer = NULL
             },
          };
@@ -377,7 +365,7 @@ ASTStatement *ast_stmt_create (ASTStatementKind kind)
          *statement = (ASTStatement) {
             .kind = kind,
             .data.assignment = {
-               .name = NULL,
+               .target = {0},
                .value = NULL
             },
          };
@@ -438,12 +426,10 @@ void ast_stmt_destroy (ASTStatement *statement)
 
    switch (statement->kind) {
       case AST_STMT_VARIABLE_DEF:
-         free(statement->data.variable_def.name);
          ast_value_destroy(statement->data.variable_def.initializer);
          break;
       
       case AST_STMT_ASSIGNMENT:
-         free(statement->data.assignment.name);
          ast_value_destroy(statement->data.assignment.value);
          break;
 
@@ -508,6 +494,11 @@ void ast_block_destroy (ASTBlock *block)
    }
 
    free(block->statements);
+
+   if (block->owns_scope && block->scope != NULL) {
+      st_destroy(block->scope);
+   }
+   
    free(block);
 }
 
@@ -557,6 +548,17 @@ void ast_body_destroy (ASTBody *body)
 
 int ast_program_append_function (ASTProgram *program, ASTFunction *function)
 {
+   if (function->symbol.symbol == NULL) {
+      return 99;
+   }
+
+   for (size_t i = 0; i < program->function_count; i++) {
+      if (program->functions[i].symbol.symbol == function->symbol.symbol) {
+         return 4;
+      }
+   }
+   
+   
    if (program->function_count == SIZE_MAX) {
       return 99;
    }
