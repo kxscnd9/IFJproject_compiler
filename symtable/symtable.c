@@ -17,13 +17,15 @@ static size_t hash(const char *str, size_t size) {
 }
 
 // Insert symbol into hash table, returns true if successful, false if table is full
-static bool place(SymTableItem *items, size_t size, char *key, SymbolType sym_type, DataType data_type) {
+static bool place(SymTableItem *items, size_t size, char *key, SymbolType sym_type, DataType data_type, uint8_t block_id, size_t param_count) {
     size_t idx = hash(key, size);
     for (size_t n = 0; n < size; n++) {
         if (items[idx].state != TAKEN) {
             items[idx].data.key = key;
             items[idx].data.sym_type = sym_type;
             items[idx].data.data_type = data_type;
+            items[idx].data.block_id = block_id;
+            items[idx].data.param_count = param_count;
             items[idx].state = TAKEN;
             return true;
         }
@@ -42,7 +44,7 @@ static bool st_expand(SymTable *table, size_t new_size) {
     for (size_t i = 0; i < table->size; i++) {
         SymTableItem *it = &table->items[i];
         if (it->state == TAKEN) {
-            place(new_items, new_size, it->data.key, it->data.sym_type, it->data.data_type);
+            place(new_items, new_size, it->data.key, it->data.sym_type, it->data.data_type, it->data.block_id, it->data.param_count);
         }
     }
     free(table->items);
@@ -134,7 +136,7 @@ bool st_insert(SymTable *table, const char *key, SymbolType sym_type, DataType d
         return false;
     }
     memcpy(copy, key, len);
-    bool ok = place(table->items, table->size, copy, sym_type, data_type);
+    bool ok = place(table->items, table->size, copy, sym_type, data_type, 0, 0);
     if (ok) {
         table->count++;
     } else {
@@ -189,7 +191,6 @@ void st_destroy(SymTable *table) {
 }
 
 static const char* symbol_type_to_str[] = {
-    [S_VAL]   = "VAL",
     [S_VAR]   = "VAR",
     [S_FUNC]  = "FUNCTION",
     [S_PARAM] = "PARAMETER",
@@ -204,11 +205,16 @@ static const char* symbol_data_type_to_str[] = {
 };
 
 static void symbol_dump(SymbolData symbol) {
-    printf("[%s]: %s : %s\n",
+    printf("[%s]: %s : %s (block %u",
             symbol_type_to_str[symbol.sym_type],
             symbol.key,
-            symbol_data_type_to_str[symbol.data_type]
+            symbol_data_type_to_str[symbol.data_type],
+            (unsigned)symbol.block_id
     );
+    if (symbol.sym_type == S_FUNC) {
+        printf(", params %zu", symbol.param_count);
+    }
+    printf(")\n");
 }
 
 void st_dump(SymTable *table) {

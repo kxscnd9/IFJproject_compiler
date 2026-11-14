@@ -7,6 +7,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 // Type of symbol(variable or function)
 typedef enum { S_VAR, S_FUNC, S_PARAM } SymbolType;
@@ -18,6 +19,8 @@ typedef struct {
     char *key;
     SymbolType sym_type;
     DataType data_type;
+    uint8_t block_id;
+    size_t param_count;
 } SymbolData;
 
 // Slot state
