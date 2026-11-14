@@ -96,12 +96,12 @@ SymbolData *st_search(const SymTable *table, const char *key) {
 }
 
 // Inserts new symboll into the table, key exists = returns false
-bool st_insert(SymTable *table, const char *key, SymbolType sym_type, DataType data_type){
-    if (!table || !key) {
+bool st_insert(SymTable *table, const SymbolData *symbol) {
+    if (!table || !symbol || !symbol->key) {
         return false;
     }
     // Key already exists --> fail
-    if (st_search(table, key)) {
+    if (st_search(table, symbol->key)) {
         return false;
     }
     // Update the table size if load factor > 75%
@@ -116,18 +116,18 @@ bool st_insert(SymTable *table, const char *key, SymbolType sym_type, DataType d
         return false;
     }
     // Copy
-    size_t len = strlen(key) + 1;
+    size_t len = strlen(symbol->key) + 1;
     char *copy = malloc(len);
     if (!copy){
         free(item);
         return false;
     }
-    memcpy(copy, key, len);
+    memcpy(copy, symbol->key, len);
     item->data.key = copy;
-    item->data.sym_type = sym_type;
-    item->data.data_type = data_type;
-    item->data.block_id = 0;
-    item->data.param_count = 0;
+    item->data.sym_type = symbol->sym_type;
+    item->data.data_type = symbol->data_type;
+    item->data.block_id = symbol->block_id;
+    item->data.param_count = symbol->param_count;
     item->state = TAKEN;
 
     if (!place(table->items, table->size, item)) {
