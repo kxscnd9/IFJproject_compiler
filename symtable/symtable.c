@@ -102,14 +102,12 @@ SymbolData *st_search(const SymTable *table, const char *key) {
     return NULL;
 }
 
-// Inserts new symboll into the table, key exists = update data
-// NOTE: (12-11-2026) I think the function doesnt update data on duplicates
-// gotta confirm with Matyas
+// Inserts new symboll into the table, key exists = returns false
 bool st_insert(SymTable *table, const char *key, SymbolType sym_type, DataType data_type){
     if (!table || !key) {
         return false;
     }
-    // Check if the key already exists, ifso update data
+    // Check if the key already exists
     size_t check_idx = hash(key, table->size);
     size_t check_steps = table->size;
     while (check_steps--) {
