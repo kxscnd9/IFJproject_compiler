@@ -191,6 +191,7 @@ void st_destroy(SymTable *table) {
 }
 
 static const char* symbol_type_to_str[] = {
+    [S_VAL]   = "VAL",
     [S_VAR]   = "VAR",
     [S_FUNC]  = "FUNCTION",
     [S_PARAM] = "PARAMETER",
