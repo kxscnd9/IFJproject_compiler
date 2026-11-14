@@ -9,6 +9,7 @@
 #include <stdio.h>
 
 #include "ir.h"
+#include "../parser/ast/ast.h"
 
 #define debug_println(msg) \
     fprintf(stderr, "%s %s\n", __func__, (msg));
@@ -106,6 +107,16 @@ Address address_string_constant(char* string_constant)
     };
 }
 
+Address address_unit_constant()
+{
+    return (Address){
+        .kind = Addr_Constant,
+        {
+            .constant.kind = Constant_Unit
+        }
+    };
+}
+
 Address address_temp(IR_Context* ctx)
 {
     return (Address){ .kind = Addr_Temp, .as.temp = new_temp(ctx) };
@@ -177,3 +188,39 @@ Instruction instruction_param(Address param)
 {
     return (Instruction){ .result = param, .opcode = Opcode_Param };
 }
+
+////////////////////////////////////////////////////////////////////////////////
+///////////////////////////// AST TO IR LOWERING ///////////////////////////////
+////////////////////////////////////////////////////////////////////////////////
+
+Address ast_expression_to_ir(ASTExpression* ast_expr, IR* ir)
+{
+    Address source = {0};
+    switch (ast_expr->type) {
+        case AST_EXPR_UNIT:
+            source = address_unit_constant();
+        break;
+
+        case AST_EXPR_INT:
+            source = address_int_constant(ast_expr->data.int_value);
+        break;
+
+        case AST_EXPR_DOUBLE:
+            source = address_double_constant(ast_expr->data.double_value);
+        break;
+
+        case AST_EXPR_STRING:
+            source = address_string_constant(ast_expr->data.string_value);
+        break;
+
+        case AST_EXPR_ID:
+        break;
+
+        case AST_EXPR_UNARY:
+        break;
+
+        case AST_EXPR_BINARY:
+        break;
+    }
+}
+
