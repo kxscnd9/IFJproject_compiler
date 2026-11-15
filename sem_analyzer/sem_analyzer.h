@@ -1,7 +1,7 @@
 #ifndef SEM_ANALYZER_H
 #define SEM_ANALYZER_H
 
-#include "ast/ast.h"
+#include "../parser/ast/ast.h"
 
 typedef enum {
     SEM_TYPE_INT,
