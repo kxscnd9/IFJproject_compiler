@@ -28,7 +28,7 @@ typedef struct {
 
 void parser_advance(Parser *parser);
 int parser_function(struct scanner *scanner,struct ast_program **ast_out);
-int parser_resolve_variable(ScopeTable *scopes, const char *name, ASTSymbolRef *out_ref);
+int parser_resolve_variable(ScopeTable *scopes, const char *name, SymbolData* out_ref);
 int parser_parse_function (Parser *parser, ASTFunction *out_function);
 
 #endif

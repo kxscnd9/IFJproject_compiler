@@ -23,6 +23,8 @@ typedef struct {
     size_t param_count;
 } SymbolData;
 
+SymbolData* symbol_new(char* key, SymbolType stype, DataType dtype);
+
 // Slot state
 typedef enum {EMPTY = 0, TAKEN, DELETED } SlotStatus;
 
