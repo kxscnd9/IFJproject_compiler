@@ -52,7 +52,18 @@ static int parser_register_builtins(SymTable *global_scope)
     size_t count = sizeof parser_builtins / sizeof parser_builtins[0];
 
     for (size_t i = 0; i < count; i++) {
-        if (!st_insert(global_scope, parser_builtins[i].name, S_FUNC, parser_builtins[i].return_type)) {
+        // NOTE (Filip Nyahay 16-11-2026):
+        // due to changes to symtable API this is necessary
+        // i will quick fix this for issue for the test sumbission
+        // and will mark all places to change with:
+
+        // TODO: use the new symbol creation API
+        SymbolData* symbol = malloc(sizeof(SymbolData));
+        symbol->key = (char*)parser_builtins[i].name;
+        symbol->sym_type = S_FUNC;
+        symbol->data_type = parser_builtins[i].return_type;
+
+        if (!st_insert(global_scope, symbol)) {
             return 99;
         }
     }
@@ -76,7 +87,7 @@ void parser_advance(Parser *parser)
 
     if (first_token || parser->current.type == TOKEN_NEWLINE ||
         parser->current.type == TOKEN_INDENTATION) {
-        parser->at_line_start = true;    
+        parser->at_line_start = true;
     }
 
     bool current_is_layout = parser->current.type == TOKEN_WHITESPACE || parser->current.type == TOKEN_TAB ||
@@ -112,12 +123,12 @@ int parser_resolve_variable (ScopeTable *scopes, const char *name, ASTSymbolRef 
     }
 
     *out_ref = (ASTSymbolRef) {0};
-    
+
     if (scopes == NULL || scopes->stack == NULL || name == NULL) {
         return 99;
     }
 
-    SymbolData *symbol = scope_table_search(scopes, name);
+    SymbolData *symbol = scope_table_is_declared(scopes, name);
     if (symbol == NULL) {
         return 3;
     }
@@ -155,7 +166,7 @@ int parser_resolve_variable (ScopeTable *scopes, const char *name, ASTSymbolRef 
 static int parser_get_function_symbol (Parser *parser, const char *name, ASTSymbolRef *out_ref)
 {
     *out_ref = (ASTSymbolRef) {0};
-    
+
     if (parser == NULL || parser->scopes == NULL || parser->scopes->stack == NULL || name == NULL) {
         return 99;
     }
@@ -173,7 +184,13 @@ static int parser_get_function_symbol (Parser *parser, const char *name, ASTSymb
 
         DataType return_type = builtin != NULL ? builtin->return_type : T_INFERRED;
 
-        if (!st_insert(global_scope, name, S_FUNC, return_type)) {
+        // TODO: use the new symbol creation API
+        SymbolData* new_symbol = malloc(sizeof(SymbolData));
+        new_symbol->key = (char*)name;
+        new_symbol->sym_type = S_FUNC;
+        new_symbol->data_type = return_type;
+
+        if (!st_insert(global_scope, new_symbol)) {
             return 99;
         }
 
@@ -388,7 +405,7 @@ static int parser_skip_paren_space (Parser *parser, bool *out_had_newline)
                 }
                 parser_advance(parser);
                 break;
-        
+
             case TOKEN_ERR:
                 return 1;
             default:
@@ -445,19 +462,28 @@ static int parser_parse_parameter (Parser *parser, const ASTFunction *function, 
         }
     }
 
-    result = scope_table_insert(parser->scopes, name, S_PARAM, type);
+    // TODO: use the new symbol creation API
+    SymbolData* symbol = malloc(sizeof(SymbolData));
+    symbol->key = name;
+    symbol->sym_type = S_PARAM;
+    symbol->data_type = type;
+
+    result = scope_table_declare(parser->scopes, symbol);
     if (result != 0) {
         result = 99;
         free(name);
         return result;
     }
 
-    SymbolData *symbol = scope_table_search(parser->scopes, name);
-    if (symbol == NULL) {
-        result = 99;
-        free(name);
-        return result;
-    }
+    // NOTE (Filip Nyahay, 16-11-2026) Why lookup symbol that was just inserted ?
+    // probably because of old symtable api
+    //
+    // SymbolData *symbol = scope_table_search(parser->scopes, name);
+    // if (symbol == NULL) {
+    //     result = 99;
+    //     free(name);
+    //     return result;
+    // }
 
     *out_param = symbol;
 
@@ -874,7 +900,13 @@ static int parser_parse_variable_def (Parser *parser, ASTStatement **out_stateme
         return 99;
     }
 
-    result = scope_table_insert(parser->scopes, name, kind, type);
+    // TODO: use the new symbol creation API
+    SymbolData* symbol = malloc(sizeof(SymbolData));
+    symbol->key = name;
+    symbol->sym_type = kind;
+    symbol->data_type = type;
+
+    result = scope_table_declare(parser->scopes, symbol);
     if (result != 0) {
         ast_stmt_destroy(statement);
         ast_value_destroy(initializer);
@@ -882,8 +914,9 @@ static int parser_parse_variable_def (Parser *parser, ASTStatement **out_stateme
         return 99;
     }
 
-    SymbolData *symbol = st_search(scope, name);
-    free(name);
+    // NOTE (Filip Nyahay, 16-11-2026): Same as when parsing parameters
+    // SymbolData *symbol = st_search(scope, name);
+    // free(name);
 
     if (symbol == NULL) {
         ast_stmt_destroy(statement);
@@ -1069,7 +1102,7 @@ static int parser_parse_stmt (Parser *parser, ASTStatement **out_statement)
         parser_skip_whitespace(parser);
 
         if (parser->current.type == TOKEN_ASSIGN) {
-            SymbolData *symbol = scope_table_search(parser->scopes, name);
+            SymbolData *symbol = scope_table_is_declared(parser->scopes, name);
             if (symbol == NULL) {
                 free(name);
                 return 3;

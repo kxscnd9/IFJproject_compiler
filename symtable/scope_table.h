@@ -17,7 +17,6 @@ SymTable* scope_table_enter_scope(ScopeTable* st);
 
 void scope_table_exit_scope(ScopeTable* st);
 
-int scope_table_insert(ScopeTable* st,
-        const char* symbol_name, SymbolType symbol_type, DataType data_type);
+int scope_table_declare(ScopeTable* st, SymbolData* symbol);
 
-SymbolData* scope_table_search(ScopeTable* st, const char* key);
+SymbolData* scope_table_is_declared(ScopeTable* st, const char* key);
