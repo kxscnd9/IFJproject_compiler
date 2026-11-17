@@ -36,17 +36,17 @@ SymbolData* symbol_new(char* key, SymbolType stype, DataType dtype);
 SymbolData* function_symbol_new(char* key, SymbolType stype, DataType dtype, FunctionSymbolData data);
 
 // Slot state
-typedef enum {EMPTY = 0, TAKEN, DELETED } SlotStatus;
+// typedef enum {EMPTY = 0, TAKEN, DELETED } SlotStatus;
 
 // Item in the symbol table
-typedef struct {
+/* typedef struct {
     SymbolData data;
     SlotStatus state;
-} SymTableItem;
+} SymTableItem; */
 
 // Symbol table structure
 typedef struct SymTable {
-    SymTableItem **items; // Array of pointers to items
+    SymbolData **items; // Array of pointers to items
     size_t size;
     size_t count;
     struct SymTable *parent; // pointer to parent
@@ -57,7 +57,7 @@ typedef struct SymTable {
 // Create a new symbol table with given size
 SymTable *st_create(size_t initial_size);
 // Insert new symbol into the table
-bool st_insert(SymTable *table, const SymbolData *symbol);
+bool st_insert(SymTable *table, SymbolData *symbol);
 // Search for a symbol by key in this table
 SymbolData *st_search(const SymTable *table, const char *key);
 // Delete a symbol by key
