@@ -641,7 +641,7 @@ static int expression_create_operand (Parser *parser, const struct token *token,
     ASTExpression *expression = NULL;
 
     switch (token->type) {
-        case TOKEN_DOUBLE_LITERAL:
+        case TOKEN_DOUBLE_LITERAL: {
             char *text = expression_normalize_double(token->value);
             if (text == NULL) {
                 return 99;
@@ -657,36 +657,41 @@ static int expression_create_operand (Parser *parser, const struct token *token,
 
             free(text);
             expression = ast_expression_create_double(value);
-            break;
+        } break;
         
         case TOKEN_STRING_LITERAL:
             expression = ast_expression_create_string(token->value);
             break;
         
         case TOKEN_ID: {
-            ASTSymbolRef reference = {0};
+            SymbolData* symbol =  scope_table_is_declared(parser->scopes, token->value);
 
-            int result = parser_resolve_variable(parser->scopes, token->value, &reference);
-            if (result != 0) {
-                if (result == 3 || result == 6) {
-                    parser_advance(parser);
+            // NOTE (Filip Nyahay, 17-11-2026):
+            // Due to changes in symbol management in the parser
+            // there might be wrong error codes being returned
+            // need to test and check output
 
-                    while (parser->current.type == TOKEN_WHITESPACE || parser->current.type == TOKEN_TAB) {
-                        parser_advance(parser);
-                    }
+            // int result = parser_resolve_variable(parser->scopes, token->value, &reference);
+            // if (result != 0) {
+            //     if (result == 3 || result == 6) {
+            //         parser_advance(parser);
+            //
+            //         while (parser->current.type == TOKEN_WHITESPACE || parser->current.type == TOKEN_TAB) {
+            //             parser_advance(parser);
+            //         }
+            //
+            //         if (parser->current.type == TOKEN_OPEN_BRACKET) {
+            //             return 2;
+            //         }
+            //
+            //         if (parser->current.type == TOKEN_ERR) {
+            //             return 1;
+            //         }
+            //     }
+            //     return result;
+            // }
 
-                    if (parser->current.type == TOKEN_OPEN_BRACKET) {
-                        return 2;
-                    }
-
-                    if (parser->current.type == TOKEN_ERR) {
-                        return 1;
-                    }
-                }
-                return result;
-            }
-
-            expression = ast_expression_create_id(reference);
+            expression = ast_expression_create_id(symbol);
             break;
         }
         

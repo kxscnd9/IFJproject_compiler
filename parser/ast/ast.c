@@ -131,9 +131,9 @@ ASTExpression *ast_expression_create_string (const char *value)
    return expression;
 }
 
-ASTExpression *ast_expression_create_id (ASTSymbolRef reference)
+ASTExpression *ast_expression_create_id (SymbolData* symbol)
 {
-   if (reference.symbol == NULL || reference.declaring_scope == NULL) {
+   if (symbol == NULL) {
       return NULL;
    }
 
@@ -143,7 +143,7 @@ ASTExpression *ast_expression_create_id (ASTSymbolRef reference)
    }
 
    expression->type = AST_EXPR_ID;
-   expression->data.identifier = reference;
+   expression->data.identifier = symbol;
 
    return expression;
 }
@@ -248,9 +248,9 @@ void ast_program_destroy (ASTProgram *program)
    free(program);
 }
 
-ASTCall *ast_call_create (ASTSymbolRef function, bool is_builtin)
+ASTCall *ast_call_create (SymbolData* function_symbol, bool is_builtin)
 {
-   if (function.symbol == NULL || function.declaring_scope == NULL || function.symbol->sym_type != S_FUNC) {
+   if (function_symbol == NULL || function_symbol->sym_type != S_FUNC) {
       return NULL;
    }
 
@@ -260,7 +260,7 @@ ASTCall *ast_call_create (ASTSymbolRef function, bool is_builtin)
    }
 
    *call = (ASTCall) {
-      .function = function,
+      .function_symbol = function_symbol,
       .is_builtin = is_builtin,
       .arguments = NULL,
       .arg_count = 0,
@@ -355,7 +355,7 @@ ASTStatement *ast_stmt_create (ASTStatementKind kind)
       case AST_STMT_VARIABLE_DEF:
          *statement = (ASTStatement) {
             .kind = kind, .data.variable_def = {
-               .symbol = {0},
+               .symbol = (SymbolData*){0},
                .initializer = NULL
             },
          };
@@ -365,7 +365,7 @@ ASTStatement *ast_stmt_create (ASTStatementKind kind)
          *statement = (ASTStatement) {
             .kind = kind,
             .data.assignment = {
-               .target = {0},
+               .target_symbol = (SymbolData*){0},
                .value = NULL
             },
          };
@@ -548,12 +548,12 @@ void ast_body_destroy (ASTBody *body)
 
 int ast_program_append_function (ASTProgram *program, ASTFunction *function)
 {
-   if (function->symbol.symbol == NULL) {
+   if (function->symbol == NULL) {
       return 99;
    }
 
    for (size_t i = 0; i < program->function_count; i++) {
-      if (program->functions[i].symbol.symbol == function->symbol.symbol) {
+      if (program->functions[i].symbol == function->symbol) {
          return 4;
       }
    }

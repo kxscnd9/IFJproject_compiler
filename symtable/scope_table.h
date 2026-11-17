@@ -20,3 +20,7 @@ void scope_table_exit_scope(ScopeTable* st);
 int scope_table_declare(ScopeTable* st, SymbolData* symbol);
 
 SymbolData* scope_table_is_declared(ScopeTable* st, const char* key);
+
+SymbolData* scope_table_is_declared_in_current_scope(ScopeTable* st, const char* key);
+
+void scope_table_test();

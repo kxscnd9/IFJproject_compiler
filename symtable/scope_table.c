@@ -73,13 +73,21 @@ SymbolData* scope_table_is_declared(ScopeTable* st, const char* key)
     assert(key != NULL && "Cant lookup for NULL key");
 
     for (SymTable* scope = st->stack; scope != NULL; scope = scope->parent) {
-        SymbolData* symbol = st_search(st->stack, key);
+        SymbolData* symbol = st_search(scope, key);
         if (symbol != NULL) {
             return symbol;
         }
     }
 
     return NULL;
+}
+
+SymbolData* scope_table_is_declared_in_current_scope(ScopeTable* st, const char* key)
+{
+    assert(st != NULL && "ScopeTable must not be NULL");
+    assert(key != NULL && "Cant lookup for NULL key");
+
+    return st_search(st->stack, key);
 }
 
 void scope_table_dump(ScopeTable* st)
@@ -93,21 +101,15 @@ void scope_table_dump(ScopeTable* st)
 }
 
 void scope_table_test() {
-    // ScopeTable st = scope_table_create();
-    // scope_table_insert(&st, "x0", S_VAR, T_INT);
-    // scope_table_insert(&st, "foo_0", S_FUNC, T_DOUBLE);
-    // SymTable* b1 = scope_table_enter_scope(&st);
-    // scope_table_insert(&st, "x1", S_VAR, T_INT);
-    // scope_table_insert(&st, "foo_1", S_FUNC, T_DOUBLE);
-    // SymTable* b2 = scope_table_enter_scope(&st);
-    // scope_table_insert(&st, "x2", S_VAR, T_INT);
-    // scope_table_insert(&st, "foo_2", S_FUNC, T_DOUBLE);
-    //
-    // scope_table_dump(&st);
-    // printf("________\n");
-    //
-    // scope_table_exit_scope(&st);
-    // scope_table_insert(&st, "bar", S_FUNC, T_DOUBLE);
-    //
-    // scope_table_dump(&st);
+    ScopeTable st = scope_table_create();
+    SymbolData s1 = { .key  = "x0", .sym_type = S_VAR, .data_type = T_INT };
+    scope_table_declare(&st, &s1);
+    SymTable* b1 = scope_table_enter_scope(&st);
+    SymbolData* s1_vld = scope_table_is_declared(&st, "x0");
+    if (s1_vld == NULL) {
+        fprintf(stderr, "failed to do nested lookup\n");
+        return;
+    }
+
+    scope_table_dump(&st);
 }

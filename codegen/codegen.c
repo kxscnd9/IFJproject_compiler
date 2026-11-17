@@ -14,7 +14,6 @@
 
 #define UNREACHABLE() \
     fprintf(stderr, "Unreachable code reached: %s\n", __func__)
-
 static const char* emit_target_symbol_name(Address name_address, StorageSpecifier storage)
 {
     // frame specifier(LF, TF, GF): 2 chars

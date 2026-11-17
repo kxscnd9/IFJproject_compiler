@@ -13,10 +13,10 @@
 
 #include "../../symtable/symtable.h"
 
-typedef struct {
-    SymbolData *symbol;
-    SymTable *declaring_scope;
-} ASTSymbolRef;
+// typedef struct {
+//     SymbolData *symbol;
+//     SymTable *declaring_scope;
+// } ASTSymbolRef;
 
 // expression node types
 
@@ -56,7 +56,7 @@ typedef struct ast_expression {
         double double_value;
 
         char *string_value;
-        ASTSymbolRef identifier;
+        SymbolData* identifier;
 
         struct {
             ASTOperator operator;
@@ -72,7 +72,7 @@ typedef struct ast_expression {
 } ASTExpression;
 
 typedef struct {
-    ASTSymbolRef function;
+    SymbolData* function_symbol;
     bool is_builtin;
 
     ASTExpression **arguments;
@@ -111,12 +111,12 @@ struct ast_statement {
 
     union {
         struct {
-            ASTSymbolRef symbol;
+            SymbolData* symbol;
             ASTValue *initializer;
         } variable_def;
 
         struct {
-            ASTSymbolRef target;
+            SymbolData* target_symbol;
             ASTValue *value;
         } assignment;
 
@@ -170,7 +170,7 @@ typedef struct {
 // function structure
 
 typedef struct {
-    ASTSymbolRef symbol;
+    SymbolData* symbol;
 
     bool is_main;
 
@@ -200,7 +200,7 @@ ASTExpression *ast_expression_create_unit (void);
 ASTExpression *ast_expression_create_int (int value);
 ASTExpression *ast_expression_create_double (double value);
 ASTExpression *ast_expression_create_string (const char *value);
-ASTExpression *ast_expression_create_id (ASTSymbolRef reference);
+ASTExpression *ast_expression_create_id (SymbolData* id_symbol);
 ASTExpression *ast_expression_create_unary (ASTOperator op, ASTExpression *operand);
 ASTExpression *ast_expression_create_binary (ASTOperator op, ASTExpression *left, ASTExpression *right);
 void ast_expression_destroy (ASTExpression *expression);
@@ -208,7 +208,7 @@ void ast_expression_destroy (ASTExpression *expression);
 void ast_function_init (ASTFunction *function);
 void ast_function_clear (ASTFunction *function);
 
-ASTCall *ast_call_create (ASTSymbolRef function, bool is_builtin);
+ASTCall *ast_call_create (SymbolData* function_symbol, bool is_builtin);
 int ast_call_append_arg (ASTCall *call, ASTExpression *argument);
 void ast_call_destroy(ASTCall *call);
 

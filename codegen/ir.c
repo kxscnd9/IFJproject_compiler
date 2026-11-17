@@ -198,7 +198,7 @@ Address ast_expression_to_ir(ASTExpression* ast_expr, IR* ir)
         break;
 
         case AST_EXPR_ID:
-            source = address_name(ast_expr->data.identifier.symbol);
+            source = address_name(ast_expr->data.identifier);
         break;
 
         case AST_EXPR_UNARY: {
@@ -235,7 +235,7 @@ Address ast_call_to_ir(ASTCall* ast_call, IR* ir)
         ir_add_instruction(ir, instruction_param(param_res));
     }
 
-    Address fun_name = address_name(ast_call->function.symbol);
+    Address fun_name = address_name(ast_call->function_symbol);
     // NOTE: maybe add special address for param count, right now narrowing size_t -> int32
     Address param_count = address_int_constant(ast_call->arg_count);
     Address res = address_temp(new_temp(ir->ctx));
@@ -264,9 +264,9 @@ void ast_var_def_to_ir(ASTStatement* ast_stmt, IR* ir)
             );
         break;
     }
-    Address dest = address_name(ast_stmt->data.variable_def.symbol.symbol);
+    Address dest = address_name(ast_stmt->data.variable_def.symbol);
 
-    local_name_create(&ir->locals, ast_stmt->data.variable_def.symbol.symbol);
+    local_name_create(&ir->locals, ast_stmt->data.variable_def.symbol);
     ir_add_instruction(ir, instruction_copy(dest, initializer));
 }
 
@@ -288,7 +288,7 @@ void ast_assign_to_ir(ASTStatement* ast_stmt, IR* ir)
             );
         break;
     }
-    Address dest = address_name(ast_stmt->data.assignment.target.symbol);
+    Address dest = address_name(ast_stmt->data.assignment.target_symbol);
 
     ir_add_instruction(ir, instruction_copy(dest, source));
 }

@@ -58,10 +58,12 @@ static int parser_register_builtins(SymTable *global_scope)
         // and will mark all places to change with:
 
         // TODO: use the new symbol creation API
-        SymbolData* symbol = malloc(sizeof(SymbolData));
-        symbol->key = (char*)parser_builtins[i].name;
-        symbol->sym_type = S_FUNC;
-        symbol->data_type = parser_builtins[i].return_type;
+
+        SymbolData* symbol = symbol_new(
+                (char*)parser_builtins[i].name,
+                S_FUNC,
+                parser_builtins[i].return_type
+        );
 
         if (!st_insert(global_scope, symbol)) {
             return 99;
@@ -116,99 +118,96 @@ static void parser_init(Parser *parser, struct scanner *scanner, ScopeTable *sco
     parser_advance(parser);
 }
 
-int parser_resolve_variable (ScopeTable *scopes, const char *name, ASTSymbolRef *out_ref)
+// int parser_resolve_variable (ScopeTable *scopes, const char *name, ASTSymbolRef *out_ref)
+// {
+//     if (out_ref == NULL) {
+//         return 99;
+//     }
+//
+//     *out_ref = (ASTSymbolRef) {0};
+//
+//     if (scopes == NULL || scopes->stack == NULL || name == NULL) {
+//         return 99;
+//     }
+//
+//     SymbolData *symbol = scope_table_is_declared(scopes, name);
+//     if (symbol == NULL) {
+//         return 3;
+//     }
+//
+//     switch (symbol->sym_type) {
+//         case S_VAR:
+//         case S_VAL:
+//         case S_PARAM:
+//             break;
+//
+//         case S_FUNC:
+//             return 6;
+//
+//         default:
+//             return 99;
+//     }
+//
+//     SymTable *declaring_scope = scopes->stack;
+//
+//     while (declaring_scope->parent != NULL) {
+//         SymbolData *from_parent = st_search(declaring_scope->parent, name);
+//         if (from_parent != symbol) {
+//             break;
+//         }
+//
+//         declaring_scope = declaring_scope->parent;
+//     }
+//
+//     out_ref->symbol = symbol;
+//     out_ref->declaring_scope = declaring_scope;
+//
+//     return 0;
+// }
+
+static int parser_get_function_symbol (Parser *parser, const char *name, SymbolData** out_symbol)
 {
-    if (out_ref == NULL) {
-        return 99;
-    }
-
-    *out_ref = (ASTSymbolRef) {0};
-
-    if (scopes == NULL || scopes->stack == NULL || name == NULL) {
-        return 99;
-    }
-
-    SymbolData *symbol = scope_table_is_declared(scopes, name);
-    if (symbol == NULL) {
-        return 3;
-    }
-
-    switch (symbol->sym_type) {
-        case S_VAR:
-        case S_VAL:
-        case S_PARAM:
-            break;
-
-        case S_FUNC:
-            return 6;
-
-        default:
-            return 99;
-    }
-
-    SymTable *declaring_scope = scopes->stack;
-
-    while (declaring_scope->parent != NULL) {
-        SymbolData *from_parent = st_search(declaring_scope->parent, name);
-        if (from_parent != symbol) {
-            break;
-        }
-
-        declaring_scope = declaring_scope->parent;
-    }
-
-    out_ref->symbol = symbol;
-    out_ref->declaring_scope = declaring_scope;
-
-    return 0;
-}
-
-static int parser_get_function_symbol (Parser *parser, const char *name, ASTSymbolRef *out_ref)
-{
-    *out_ref = (ASTSymbolRef) {0};
-
     if (parser == NULL || parser->scopes == NULL || parser->scopes->stack == NULL || name == NULL) {
         return 99;
     }
 
+    // NOTE (Filip Nyahay, 17-11-2026):
+    // add utility function to scope table
+    // to lookup table using a key or a symbol
     SymTable *global_scope = parser->scopes->stack;
 
     while (global_scope->parent != NULL) {
         global_scope = global_scope->parent;
     }
+    //
+    // SymbolData *symbol = st_search(global_scope, name);
 
-    SymbolData *symbol = st_search(global_scope, name);
+    SymbolData* symbol2 = scope_table_is_declared(parser->scopes, name);
 
-    if (symbol == NULL) {
-        const ParserBuiltin *builtin = parser_find_builtin(name);
+    if (symbol2 == NULL || symbol2->sym_type != S_FUNC) {
+        // const ParserBuiltin *builtin = parser_find_builtin(name);
+        //
+        // DataType return_type = builtin != NULL ? builtin->return_type : T_INFERRED;
 
-        DataType return_type = builtin != NULL ? builtin->return_type : T_INFERRED;
-
-        // TODO: use the new symbol creation API
-        SymbolData* new_symbol = malloc(sizeof(SymbolData));
-        new_symbol->key = (char*)name;
-        new_symbol->sym_type = S_FUNC;
-        new_symbol->data_type = return_type;
+        SymbolData* new_symbol = symbol_new(
+                (char*)name,
+                S_FUNC,
+                T_INFERRED
+        );
 
         if (!st_insert(global_scope, new_symbol)) {
             return 99;
         }
 
-        symbol = st_search(global_scope, name);
-        if (symbol == NULL) {
-            return 99;
-        }
+        *out_symbol = new_symbol;
+        return 0;
     }
 
-    if (symbol->sym_type != S_FUNC) {
+    if (symbol2->sym_type != S_FUNC) {
         return 4;
     }
 
-    *out_ref = (ASTSymbolRef) {
-        .symbol = symbol,
-        .declaring_scope = global_scope
-    };
-
+    *out_symbol = symbol2;
     return 0;
 }
 
@@ -352,7 +351,7 @@ static int parser_parse_return_type_opt (Parser *parser, ASTFunction *function)
         return result;
     }
 
-    function->symbol.symbol->data_type = parsed_type;
+    function->symbol->data_type = parsed_type;
     function->has_return_type = true;
 
     parser_skip_whitespace(parser);
@@ -585,7 +584,7 @@ static int parser_parse_function_header (Parser *parser, ASTFunction *out_functi
     }
 
     result = parser_get_function_symbol(parser, name, &function.symbol);
-    free(name);
+    // free(name);
     if (result != 0) {
         ast_function_clear(&function);
         return result;
@@ -662,7 +661,7 @@ static int parser_parse_main_annotation_opt (Parser *parser, bool *out_is_main)
     return 0;
 }
 
-static int parser_parse_call (Parser *parser, ASTSymbolRef function, ASTCall **out_call)
+static int parser_parse_call (Parser *parser, SymbolData* function, ASTCall **out_call)
 {
     *out_call = NULL;
 
@@ -671,9 +670,11 @@ static int parser_parse_call (Parser *parser, ASTSymbolRef function, ASTCall **o
         return result;
     }
 
-    bool is_builtin = parser_find_builtin(function.symbol->key) != NULL;
+    // NOTE (Filip Nyahay, 17-11-2026):
+    // There is no need to have builtins bc of calling in target code
 
-    ASTCall *call = ast_call_create(function, is_builtin);
+    // bool is_builtin = parser_find_builtin(function.symbol->key) != NULL;
+    ASTCall *call = ast_call_create(function, false);
     if (call == NULL) {
         return 99;
     }
@@ -751,16 +752,17 @@ static int parser_parse_value_after_id (Parser *parser, const char *name, ASTVal
     parser_skip_whitespace(parser);
 
     if (parser->current.type == TOKEN_OPEN_BRACKET) {
-        ASTSymbolRef function = {0};
+        // ASTSymbolRef function = {0};
+        SymbolData* function_symbol = NULL;
 
-        int result = parser_get_function_symbol(parser, name, &function);
+        int result = parser_get_function_symbol(parser, name, &function_symbol);
         if (result != 0) {
             return result;
         }
 
         ASTCall *call = NULL;
-        
-        result = parser_parse_call(parser, function, &call);
+
+        result = parser_parse_call(parser, function_symbol, &call);
         if (result != 0) {
             return result;
         }
@@ -775,20 +777,26 @@ static int parser_parse_value_after_id (Parser *parser, const char *name, ASTVal
         return 0;
     }
 
-    ASTSymbolRef reference = {0};
+    // ASTSymbolRef reference = {0};
+    //
+    // int result = parser_resolve_variable(parser->scopes, name, &reference);
+    // if (result != 0) {
+    //     return result;
+    // }
 
-    int result = parser_resolve_variable(parser->scopes, name, &reference);
-    if (result != 0) {
-        return result;
+    SymbolData* symbol = scope_table_is_declared(parser->scopes, name);
+    if (symbol == NULL) {
+        fprintf(stderr, "Undeclared variable\n");
+        return 3;
     }
 
-    ASTExpression *first = ast_expression_create_id(reference);
+    ASTExpression *first = ast_expression_create_id(symbol);
     if (first == NULL) {
         return 99;
     }
 
     ASTExpression *expression = NULL;
-    result = expression_parse_from_first(parser, first, &expression);
+    int result = expression_parse_from_first(parser, first, &expression);
     if (result != 0) {
         return result;
     }
@@ -853,14 +861,20 @@ static int parser_parse_variable_def (Parser *parser, ASTStatement **out_stateme
         return result;
     }
 
-    SymTable *scope = parser->scopes->stack;
+    // SymTable *scope = parser->scopes->stack;
+    //
+    // SymbolData *visible = st_search(scope, name);
+    // SymbolData *from_parent = st_search(scope->parent, name);
+    //
+    // if (visible != NULL && visible != from_parent) {
+    //     free(name);
+    //     return 4;
+    // }
 
-    SymbolData *visible = st_search(scope, name);
-    SymbolData *from_parent = st_search(scope->parent, name);
-
-    if (visible != NULL && visible != from_parent) {
-        free(name);
-        return 4;
+    SymbolData* redeclaration = scope_table_is_declared_in_current_scope(parser->scopes, name);
+    if (redeclaration != NULL) {
+        fprintf(stderr, "(%s): Redeclaration of symbol %s\n", __func__, name);
+        return 3;
     }
 
     parser_skip_whitespace(parser);
@@ -900,34 +914,23 @@ static int parser_parse_variable_def (Parser *parser, ASTStatement **out_stateme
         return 99;
     }
 
-    // TODO: use the new symbol creation API
-    SymbolData* symbol = malloc(sizeof(SymbolData));
-    symbol->key = name;
-    symbol->sym_type = kind;
-    symbol->data_type = type;
-
-    result = scope_table_declare(parser->scopes, symbol);
-    if (result != 0) {
-        ast_stmt_destroy(statement);
-        ast_value_destroy(initializer);
-        free(name);
-        return 99;
-    }
-
-    // NOTE (Filip Nyahay, 16-11-2026): Same as when parsing parameters
-    // SymbolData *symbol = st_search(scope, name);
-    // free(name);
-
+    SymbolData* symbol = symbol_new(name, kind, type);
     if (symbol == NULL) {
         ast_stmt_destroy(statement);
         ast_value_destroy(initializer);
         return 99;
     }
 
-    statement->data.variable_def.symbol = (ASTSymbolRef) {
-        .symbol = symbol,
-        .declaring_scope = scope
-    };
+    result = scope_table_declare(parser->scopes, symbol);
+    if (result != 0) {
+        fprintf(stderr, "Redefintion of symbol when it shouldnt be even possible\n");
+        ast_stmt_destroy(statement);
+        ast_value_destroy(initializer);
+        free(name);
+        return 99;
+    }
+
+    statement->data.variable_def.symbol = symbol,
 
     statement->data.variable_def.initializer = initializer;
 
@@ -1006,7 +1009,7 @@ static int parser_parse_if (Parser *parser, ASTStatement **out_statement)
     if (result != 0) {
         goto cleanup;
     }
-    
+
     result = parser_expect(parser, TOKEN_THEN);
     if (result != 0) {
         goto cleanup;
@@ -1029,7 +1032,7 @@ static int parser_parse_if (Parser *parser, ASTStatement **out_statement)
     if (result != 0) {
         goto cleanup;
     }
-    
+
     parser_skip_whitespace(parser);
 
     result = parser_parse_block(parser, header_indent, true, &statement->data.if_stmt.else_branch);
@@ -1104,22 +1107,24 @@ static int parser_parse_stmt (Parser *parser, ASTStatement **out_statement)
         if (parser->current.type == TOKEN_ASSIGN) {
             SymbolData *symbol = scope_table_is_declared(parser->scopes, name);
             if (symbol == NULL) {
+                fprintf(stderr, "Use of undeclared identifier: %s\n", __func__);
                 free(name);
                 return 3;
             }
 
             if (symbol->sym_type != S_VAR) {
+                fprintf(stderr, "Use of non variable identifier: %s\n", __func__);
                 free(name);
                 return 7;
             }
 
-            ASTSymbolRef target = {0};
-
-            result = parser_resolve_variable(parser->scopes, name, &target);
-            free(name);
-            if (result != 0) {
-                return result;
-            }
+            // ASTSymbolRef target = {0};
+            //
+            // result = parser_resolve_variable(parser->scopes, name, &target);
+            // free(name);
+            // if (result != 0) {
+            //     return result;
+            // }
 
             parser_advance(parser);
 
@@ -1134,7 +1139,7 @@ static int parser_parse_stmt (Parser *parser, ASTStatement **out_statement)
                 return 99;
             }
 
-            statement->data.assignment.target = target;
+            statement->data.assignment.target_symbol = symbol;
             statement->data.assignment.value = value;
             *out_statement = statement;
             return 0;

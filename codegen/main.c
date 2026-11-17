@@ -29,7 +29,7 @@ int main(int argc, char** argv) {
     }
 
     IR_Context ctx = {0};
-    IR fun_ir = ir_new(ast->functions[0].symbol.symbol, &ctx);
+    IR fun_ir = ir_new(ast->functions[0].symbol, &ctx);
     ast_function_to_ir(&ast->functions[0], &fun_ir);
 
     // print_ir(fun_ir);
