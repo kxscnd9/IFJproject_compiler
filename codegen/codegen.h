@@ -11,6 +11,13 @@
 
 #include "ir.h"
 
-void generate_target_code(IR ir, FILE* output_file);
+typedef enum StorageSpecifier {
+    NONE = 0,
+    TF,
+    LF,
+    GF,
+} StorageSpecifier;
+
+int generate_target_code(IR ir, FILE* output_file);
 
 #endif//CODEGEN_H__

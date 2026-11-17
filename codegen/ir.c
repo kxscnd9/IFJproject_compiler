@@ -14,16 +14,6 @@
 #define debug_println(msg) \
     fprintf(stderr, "%s %s\n", __func__, (msg));
 
-uint64_t new_label(IR_Context* ctx)
-{
-    return ctx->label_id++;
-}
-
-uint64_t new_temp(IR_Context* ctx)
-{
-    return ctx->temp_id++;
-}
-
 #define INIT_INSTRUCTIONS_CAP 64
 
 InstructionArray instruction_array_new(size_t cap)
@@ -103,7 +93,7 @@ static int local_names_maybe_realloc(LocalNames* names)
 static char* mangle_symbol(SymbolData* symbol)
 {
     size_t mangled_len = strlen(symbol->key);
-    // original + _(1) + uint8_t (21) + \0 (1)
+    // original + _(1) + uint8_t (3) + \0 (1)
     mangled_len += 1 + 3 + 1;
     char* mangled_name = malloc(mangled_len * sizeof(char));
     // TODO: i would like to have block id in hex for readibility
@@ -125,11 +115,25 @@ int local_name_create(LocalNames* names, SymbolData* symbol)
     return 0;
 }
 
-IR ir_new(SymbolData* function_symbol)
+uint64_t new_label(IR_Context* ctx)
+{
+    return ctx->label_id++;
+}
+
+uint64_t new_temp(IR_Context* ctx)
+{
+    return ctx->temp_id++;
+}
+
+void reset_temporary_count(IR_Context* ctx)
+{
+    ctx->temp_id = 0;
+}
+
+IR ir_new(SymbolData* function_symbol, IR_Context* ctx)
 {
     IR res = {0};
-    // Zero out the counters
-    res.ctx = (IR_Context){0};
+    res.ctx = ctx;
     res.locals = local_names_new(INIT_INSTRUCTIONS_CAP);
     res.instructions = instruction_array_new(INIT_INSTRUCTIONS_CAP);
 
@@ -207,7 +211,7 @@ Address ast_expression_to_ir(ASTExpression* ast_expr, IR* ir)
             Address lhs = ast_expression_to_ir(ast_expr->data.binary.left, ir);
             Address rhs = ast_expression_to_ir(ast_expr->data.binary.right, ir);
             BinaryOperation op = ast_expr_op_to_ir_op[ast_expr->data.binary.operator];
-            Address res = address_temp(new_temp(&ir->ctx));
+            Address res = address_temp(new_temp(ir->ctx));
 
             Instruction binary_operation = instruction_binary(res, op, lhs, rhs);
             ir_add_instruction(ir, binary_operation);
@@ -219,7 +223,7 @@ Address ast_expression_to_ir(ASTExpression* ast_expr, IR* ir)
             debug_println("Unreachable");
             exit(99);
     }
-    Address dest = address_temp(new_temp(&ir->ctx));
+    Address dest = address_temp(new_temp(ir->ctx));
     ir_add_instruction(ir, instruction_copy(dest, source));
     return dest;
 }
@@ -234,7 +238,7 @@ Address ast_call_to_ir(ASTCall* ast_call, IR* ir)
     Address fun_name = address_name(ast_call->function.symbol);
     // NOTE: maybe add special address for param count, right now narrowing size_t -> int32
     Address param_count = address_int_constant(ast_call->arg_count);
-    Address res = address_temp(new_temp(&ir->ctx));
+    Address res = address_temp(new_temp(ir->ctx));
 
     ir_add_instruction(ir, instruction_funcall(res, fun_name, param_count));
 
@@ -313,30 +317,31 @@ void ast_if_to_ir(ASTStatement* ast_stmt, IR* ir)
 {
     Address cond = ast_expression_to_ir(ast_stmt->data.if_stmt.condition, ir);
 
-    Address if_true = address_label(new_label(&ir->ctx));
-    Address if_false = address_label(new_label(&ir->ctx));
+    Address if_else = address_label(new_label(ir->ctx));
+    Address if_end = address_label(new_label(ir->ctx));
 
-    ir_add_instruction(ir, instruction_cond_jmp(cond, if_true, if_false));
-    ir_add_instruction(ir, instruction_label(if_true));
+    ir_add_instruction(ir, instruction_cond_jmp(cond, if_else, if_end));
 
     ast_block_to_ir(ast_stmt->data.if_stmt.then_branch, ir);
-
-    ir_add_instruction(ir, instruction_label(if_false));
+    ir_add_instruction(ir, instruction_uncond_jmp(if_end));
+    ir_add_instruction(ir, instruction_label(if_else));
 
     if (ast_stmt->data.if_stmt.else_branch != NULL) {
         ast_block_to_ir(ast_stmt->data.if_stmt.else_branch, ir);
     }
+
+    ir_add_instruction(ir, instruction_label(if_end));
 }
 
 void ast_while_to_ir(ASTStatement* ast_stmt, IR* ir)
 {
-    Address start = address_label(new_label(&ir->ctx));
+    Address start = address_label(new_label(ir->ctx));
     ir_add_instruction(ir, instruction_label(start));
 
     Address cond = ast_expression_to_ir(ast_stmt->data.while_stmt.condition, ir);
 
-    Address body = address_label(new_label(&ir->ctx));
-    Address end = address_label(new_label(&ir->ctx));
+    Address body = address_label(new_label(ir->ctx));
+    Address end = address_label(new_label(ir->ctx));
 
     ir_add_instruction(ir, instruction_cond_jmp(cond, body, end));
     ir_add_instruction(ir, instruction_label(body));
@@ -404,11 +409,9 @@ void ast_body_to_ir(ASTBody* ast_body, IR* ir)
     }
 }
 
-IR ast_function_to_ir(ASTFunction* ast_function)
+void ast_function_to_ir(ASTFunction* ast_function, IR* ir)
 {
-    IR fun_ir = ir_new(ast_function->symbol.symbol);
-    ast_body_to_ir(ast_function->body, &fun_ir);
+    ast_body_to_ir(ast_function->body, ir);
     // TODO: maybe add some optimization
     // optimize_ir(&fun_ir);
-    return fun_ir;
 }

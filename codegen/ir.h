@@ -19,33 +19,28 @@ typedef struct InstructionArray {
     size_t cap;
 } InstructionArray;
 
-InstructionArray instruction_array_new(size_t cap);
-int instruction_array_append(InstructionArray* instructions, Instruction ist);
-void instruction_array_destroy(InstructionArray* instructions);
-
 typedef struct LocalNames {
     char** names;
     size_t len;
     size_t cap;
-} LocalNames ;
-
-LocalNames local_names_new(size_t cap);
-int local_name_create(LocalNames* names, SymbolData* symbol);
-void local_names_destroy(LocalNames* names);
+} LocalNames;
 
 typedef struct IR_Context {
     uint64_t temp_id;
     uint64_t label_id;
 } IR_Context;
 
+void reset_temporary_count(IR_Context* ctx);
+
 typedef struct IR {
     SymbolData* function_symbol;
-    IR_Context ctx;
+    IR_Context* ctx;
 
     LocalNames locals;
     InstructionArray instructions;
 } IR;
 
-IR ast_function_to_ir(ASTFunction* ast_function);
+IR ir_new(SymbolData* function_symbol, IR_Context* ctx);
+void ast_function_to_ir(ASTFunction* ast_function, IR* ir);
 
 #endif//IR_H__

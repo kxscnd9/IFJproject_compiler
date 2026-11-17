@@ -22,12 +22,21 @@ int main(int argc, char** argv) {
 
     ASTProgram* ast = 0;
 
-    parser_function(&lexer, &ast);
+    int ok = parser_function(&lexer, &ast);
+    if (ok != 0) {
+        fprintf(stderr, "Failed to parse\n");
+        return ok;
+    }
 
-    IR ir = ast_function_to_ir(&ast->functions[0]);
+    IR_Context ctx = {0};
+    IR fun_ir = ir_new(ast->functions[0].symbol.symbol, &ctx);
+    ast_function_to_ir(&ast->functions[0], &fun_ir);
+
+    // print_ir(fun_ir);
+    // printf("\n");
 
     printf(".IFJcode26\n\n");
-    generate_target_code(ir, stdout);
+    generate_target_code(fun_ir, stdout);
     printf("\n");
 
     return 0;

@@ -81,7 +81,7 @@ void address_print(Address address)
         case Addr_Constant:
             switch (address.as.constant.kind) {
                 case Constant_Int:
-                    printf("%d", address.as.constant.as.Int);
+                    printf("%ld", address.as.constant.as.Int);
                 break;
 
                 case Constant_Double:

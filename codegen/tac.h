@@ -31,7 +31,7 @@ typedef enum ConstantKind {
 typedef struct AddressConstant {
     ConstantKind kind;
     union {
-        int32_t Int;
+        int64_t Int;
         double Double;
         char* String;
     } as;
