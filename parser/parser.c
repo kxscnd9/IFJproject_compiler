@@ -505,6 +505,9 @@ static int parser_parse_param_list (Parser *parser, ASTFunction *function)
         return 0;
     }
 
+    // NOTE (Filip Nyahay, 17-11-2026):
+    // Reallocating every call is diabolical
+    // please refactor this ;-;
     while (true) {
         SymbolData *param = NULL;
 
@@ -534,8 +537,13 @@ static int parser_parse_param_list (Parser *parser, ASTFunction *function)
         if (result != 0) {
             return result;
         }
-        
+
         if (parser->current.type == TOKEN_CLOSE_BRACKET) {
+            FunctionSymbolData param_data = {
+                .function_params = function->params,
+                .params_count = function->param_count
+            };
+            function->symbol->function_data = param_data;
             return 0;
         }
 

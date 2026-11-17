@@ -10,6 +10,7 @@
 
 #include "ir.h"
 #include "../parser/ast/ast.h"
+#include "tac.h"
 
 #define debug_println(msg) \
     fprintf(stderr, "%s %s\n", __func__, (msg));
@@ -230,6 +231,24 @@ Address ast_expression_to_ir(ASTExpression* ast_expr, IR* ir)
 
 Address ast_call_to_ir(ASTCall* ast_call, IR* ir)
 {
+    /**
+     * MAJOR HACK: because of current calling convention,
+     * I need to create temporary frame for parameters to be passed
+     * to the function, but emiting every other parameter if done differently
+     *
+     * So instead of trying to do some IR instruction manipulation
+     * a Param instruction with result == Addr_None is meant as a start of a function call
+     * and it shoudl emit creation of a new temporary frame as well as
+     * create local variables on the frame for parameters of the function
+     * so the following emits of param can use them
+     */
+    Instruction param_start = {
+        .result = Addr_None,
+        .opcode = Opcode_Param,
+        .arg1 = address_name(ast_call->function_symbol)
+    };
+    ir_add_instruction(ir, param_start);
+
     for (size_t i = 0; i < ast_call->arg_count; i++) {
         Address param_res = ast_expression_to_ir(ast_call->arguments[i], ir);
         ir_add_instruction(ir, instruction_param(param_res));

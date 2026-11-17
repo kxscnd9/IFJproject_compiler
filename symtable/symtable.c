@@ -19,6 +19,20 @@ SymbolData* symbol_new(char* key, SymbolType stype, DataType dtype)
     return s;
 }
 
+SymbolData* function_symbol_new(char* key, SymbolType stype, DataType dtype, FunctionSymbolData data)
+{
+    SymbolData* s = malloc(sizeof(SymbolData));
+    if (s == NULL) {
+        return NULL;
+    }
+    s->key = key;
+    s->sym_type = stype;
+    s->data_type = dtype;
+    s->function_data = data;
+
+    return s;
+}
+
 // DJB2 hash function
 static size_t hash(const char *str, size_t size) {
     unsigned long h = 5381;

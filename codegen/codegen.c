@@ -14,6 +14,7 @@
 
 #define UNREACHABLE() \
     fprintf(stderr, "Unreachable code reached: %s\n", __func__)
+
 static const char* emit_target_symbol_name(Address name_address, StorageSpecifier storage)
 {
     // frame specifier(LF, TF, GF): 2 chars
@@ -102,7 +103,7 @@ static const char* emit_target_symbol_temp(Address temp, StorageSpecifier storag
         default: specifier = "??"; break;
     }
 
-    snprintf(name, buf_size, "%s@%lu", specifier, temp.as.temp);
+    snprintf(name, buf_size, "%s@%%t%lu", specifier, temp.as.temp);
 
     return name;
 }
@@ -178,7 +179,22 @@ void codegen_emit(Instruction instruction, FILE* output_file)
         } break;
 
         case Opcode_Funcall:
+            printf("CALL $%s\n", instruction.arg1.as.name->key);
+            // if there is a return handle it here
+            printf("POPFRAME\n");
+        break;
+
         case Opcode_Param:
+            if (instruction.result.kind == Addr_None) {
+                printf("CREATEFRAME");
+                for (size_t i = 0;
+                     i < instruction.arg1.as.name->function_data.params_count;
+                     i++)
+                {
+                    printf("DEFVAR TF@%%p_%s\n",
+                            instruction.arg1.as.name->function_data.function_params[i]->key);
+                }
+            }
         default:
             fprintf(stderr, "Not impelemented yet\n");
     }
