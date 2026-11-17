@@ -33,6 +33,7 @@ typedef enum StorageSpecifier {
     GF,
 } StorageSpecifier;
 
+void generate_builtins(FILE* output_file);
 int generate_target_code(IR ir, FILE* output_file);
 
 #endif//CODEGEN_H__

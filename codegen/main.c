@@ -36,6 +36,9 @@ int main(int argc, char** argv) {
     // printf("\n");
 
     printf(".IFJcode26\n\n");
+
+    generate_builtins(stdout);
+
     generate_target_code(fun_ir, stdout);
     printf("\n");
 

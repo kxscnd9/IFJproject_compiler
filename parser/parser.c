@@ -19,59 +19,76 @@
 typedef struct {
     const char *name;
     DataType return_type;
+
+    SymbolData** params;
+    size_t param_count;
 } ParserBuiltin;
 
-static const ParserBuiltin parser_builtins[] = {
-    {"print",      T_UNIT   },
-    {"readLine",   T_STRING },
-    {"readInt",    T_INT    },
-    {"readDouble", T_DOUBLE },
-    {"toStr",      T_STRING },
-    {"toInt",      T_INT    },
-    {"strLength",  T_INT    },
-    {"subStr",     T_STRING },
-    {"ord",        T_INT    },
-    {"chr",        T_STRING }
-};
+// static const ParserBuiltin parser_builtins[] = {
+//     {"print",      T_UNIT   },
+//     {"readLine",   T_STRING },
+//     {"readInt",    T_INT    },
+//     {"readDouble", T_DOUBLE },
+//     {"toStr",      T_STRING },
+//     {"toInt",      T_INT    },
+//     {"strLength",  T_INT    },
+//     {"subStr",     T_STRING },
+//     {"ord",        T_INT    },
+//     {"chr",        T_STRING }
+// };
 
-static const ParserBuiltin *parser_find_builtin (const char *name)
+// static const ParserBuiltin *parser_find_builtin (const char *name)
+// {
+//     size_t count = sizeof parser_builtins / sizeof parser_builtins[0];
+//
+//     for (size_t i = 0; i < count; i++) {
+//         if (strcmp(parser_builtins[i].name, name) == 0) {
+//             return &parser_builtins[i];
+//         }
+//     }
+//
+//     return NULL;
+// }
+
+static int parser_register_builtins(SymTable* global_scope)
 {
-    size_t count = sizeof parser_builtins / sizeof parser_builtins[0];
-
-    for (size_t i = 0; i < count; i++) {
-        if (strcmp(parser_builtins[i].name, name) == 0) {
-            return &parser_builtins[i];
-        }
-    }
-
-    return NULL;
-}
-
-static int parser_register_builtins(SymTable *global_scope)
-{
-    size_t count = sizeof parser_builtins / sizeof parser_builtins[0];
-
-    for (size_t i = 0; i < count; i++) {
-        // NOTE (Filip Nyahay 16-11-2026):
-        // due to changes to symtable API this is necessary
-        // i will quick fix this for issue for the test sumbission
-        // and will mark all places to change with:
-
-        // TODO: use the new symbol creation API
-
-        SymbolData* symbol = symbol_new(
-                (char*)parser_builtins[i].name,
-                S_FUNC,
-                parser_builtins[i].return_type
-        );
-
-        if (!st_insert(global_scope, symbol)) {
-            return 99;
-        }
-    }
-
+    SymbolData** print_params = malloc(sizeof(SymbolData*));
+    SymbolData* print_value = symbol_new("value", S_PARAM, T_ANY);
+    print_params[0] = print_value;
+    FunctionSymbolData print_data = {
+        .function_params = print_params,
+        .params_count = 1,
+    };
+    SymbolData* print_builtin = function_symbol_new("print", T_UNIT, print_data);
+    st_insert(global_scope, print_builtin);
     return 0;
 }
+
+// static int _parser_register_builtins(SymTable *global_scope)
+// {
+//     size_t count = sizeof parser_builtins / sizeof parser_builtins[0];
+//
+//     for (size_t i = 0; i < count; i++) {
+//         // NOTE (Filip Nyahay 16-11-2026):
+//         // due to changes to symtable API this is necessary
+//         // i will quick fix this for issue for the test sumbission
+//         // and will mark all places to change with:
+//
+//         // TODO: use the new symbol creation API
+//
+//         SymbolData* symbol = symbol_new(
+//                 (char*)parser_builtins[i].name,
+//                 S_FUNC,
+//                 parser_builtins[i].return_type
+//         );
+//
+//         if (!st_insert(global_scope, symbol)) {
+//             return 99;
+//         }
+//     }
+//
+//     return 0;
+// }
 
 void parser_advance(Parser *parser)
 {
@@ -165,6 +182,10 @@ static void parser_init(Parser *parser, struct scanner *scanner, ScopeTable *sco
 //     return 0;
 // }
 
+// NOTE (Filip Nyahay, 17-11-2026):
+// Since we are no using builtins any more in the sense of this function
+// we need to match the name for the name of a builtin
+// to not redeclare for example print
 static int parser_get_function_symbol (Parser *parser, const char *name, SymbolData** out_symbol)
 {
     if (parser == NULL || parser->scopes == NULL || parser->scopes->stack == NULL || name == NULL) {
