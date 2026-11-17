@@ -12,7 +12,7 @@
 // Type of symbol(variable or function)
 typedef enum { S_VAL, S_VAR, S_FUNC, S_PARAM } SymbolType;
 // Type of data (int, float, string, void)
-typedef enum { T_INT, T_DOUBLE, T_STRING, T_UNIT, T_INFERRED } DataType;
+typedef enum { T_ANY = 0, T_INT, T_DOUBLE, T_STRING, T_UNIT, T_INFERRED } DataType;
 
 typedef struct SymbolData SymbolData;
 
@@ -33,7 +33,7 @@ struct SymbolData {
 
 SymbolData* symbol_new(char* key, SymbolType stype, DataType dtype);
 
-SymbolData* function_symbol_new(char* key, SymbolType stype, DataType dtype, FunctionSymbolData data);
+SymbolData* function_symbol_new(char* key, DataType dtype, FunctionSymbolData data);
 
 // Slot state
 // typedef enum {EMPTY = 0, TAKEN, DELETED } SlotStatus;

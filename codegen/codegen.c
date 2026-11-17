@@ -15,6 +15,25 @@
 #define UNREACHABLE() \
     fprintf(stderr, "Unreachable code reached: %s\n", __func__)
 
+static void generate_builtin_print(FILE* output_file)
+{
+    const char* print_fun =
+    "LABEL $print\n"
+    "DEFVAR TF@value\n"
+    "MOVE TF@value TF@%p_value\n"
+    "PUSHFRAME\n"
+    "WRITE LF@value\n"
+    "RETURN\n"
+    "\n";
+
+    printf("%s", print_fun);
+}
+
+void generate_builtins(FILE* output_file)
+{
+    generate_builtin_print(output_file);
+}
+
 static const char* emit_target_symbol_name(Address name_address, StorageSpecifier storage)
 {
     // frame specifier(LF, TF, GF): 2 chars
@@ -186,7 +205,7 @@ void codegen_emit(Instruction instruction, FILE* output_file)
 
         case Opcode_Param:
             if (instruction.result.kind == Addr_None) {
-                printf("CREATEFRAME");
+                printf("CREATEFRAME\n");
                 for (size_t i = 0;
                      i < instruction.arg1.as.name->function_data.params_count;
                      i++)
@@ -195,6 +214,13 @@ void codegen_emit(Instruction instruction, FILE* output_file)
                             instruction.arg1.as.name->function_data.function_params[i]->key);
                 }
             }
+            else {
+                printf("MOVE TF@%%p_%s %s\n",
+                        instruction.arg1.as.name->key,
+                        emit_target_symbol(instruction.result, LF));
+            }
+        break;
+
         default:
             fprintf(stderr, "Not impelemented yet\n");
     }

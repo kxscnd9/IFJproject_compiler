@@ -170,9 +170,13 @@ Instruction instruction_funcall(Address result, Address fun_name, Address param_
     };
 }
 
-Instruction instruction_param(Address param)
+Instruction instruction_param(Address param, Address param_name)
 {
-    return (Instruction){ .result = param, .opcode = Opcode_Param };
+    return (Instruction){
+        .result = param,
+        .opcode = Opcode_Param,
+        .arg1 = param_name,
+    };
 }
 
 static const char* ir_op_to_str[] = {

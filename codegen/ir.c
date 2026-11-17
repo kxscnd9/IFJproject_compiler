@@ -229,6 +229,8 @@ Address ast_expression_to_ir(ASTExpression* ast_expr, IR* ir)
     return dest;
 }
 
+// NOTE (Filip Nyahay, 17-11-2026):
+// Please refactor this to be somewhat more normal???
 Address ast_call_to_ir(ASTCall* ast_call, IR* ir)
 {
     /**
@@ -251,7 +253,9 @@ Address ast_call_to_ir(ASTCall* ast_call, IR* ir)
 
     for (size_t i = 0; i < ast_call->arg_count; i++) {
         Address param_res = ast_expression_to_ir(ast_call->arguments[i], ir);
-        ir_add_instruction(ir, instruction_param(param_res));
+        ir_add_instruction(ir,
+                instruction_param(param_res,
+                    address_name(ast_call->function_symbol->function_data.function_params[i])));
     }
 
     Address fun_name = address_name(ast_call->function_symbol);

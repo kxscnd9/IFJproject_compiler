@@ -22,14 +22,14 @@ SymbolData* symbol_new(char* key, SymbolType stype, DataType dtype)
     return s;
 }
 
-SymbolData* function_symbol_new(char* key, SymbolType stype, DataType dtype, FunctionSymbolData data)
+SymbolData* function_symbol_new(char* key, DataType dtype, FunctionSymbolData data)
 {
     SymbolData* s = malloc(sizeof(SymbolData));
     if (s == NULL) {
         return NULL;
     }
     s->key = key;
-    s->sym_type = stype;
+    s->sym_type = S_FUNC;
     s->data_type = dtype;
     s->function_data = data;
 
@@ -212,7 +212,7 @@ static void symbol_dump(SymbolData symbol) {
             (unsigned)symbol.block_id
     );
     if (symbol.sym_type == S_FUNC) {
-        printf(", params %zu", symbol.param_count);
+        printf(", params %zu", symbol.function_data.params_count);
     }
     printf(")\n");
 }
