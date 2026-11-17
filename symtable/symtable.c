@@ -9,6 +9,8 @@
 static SymbolData tombstone_symbol;
 static SymbolData *const TOMBSTONE = &tombstone_symbol;
 
+SymbolData* new_symbol();
+
 // DJB2 hash function
 static size_t hash(const char *str, size_t size) {
     unsigned long h = 5381;
