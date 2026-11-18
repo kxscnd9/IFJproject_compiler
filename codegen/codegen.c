@@ -239,7 +239,6 @@ int generate_target_code(IR ir, FILE* out)
 {
     printf("LABEL $%s\n", ir.function_symbol->key);
 
-    printf("CREATEFRAME\n");
     printf("PUSHFRAME\n");
 
     for (uint64_t i = 0; i < ir.ctx->temp_id; i++) {

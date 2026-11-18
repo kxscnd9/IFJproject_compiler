@@ -243,6 +243,11 @@ Address ast_call_to_ir(ASTCall* ast_call, IR* ir)
      * and it shoudl emit creation of a new temporary frame as well as
      * create local variables on the frame for parameters of the function
      * so the following emits of param can use them
+     *
+     * NOTE (18-11-2026):
+     * maybe i can always have current local frame, and temporary frame created
+     * on startup, and after each return just reset the temporary one
+     * and callee just pushes it, so there is no hasse of when to create it?
      */
     Instruction param_start = {
         .result = Addr_None,
@@ -269,24 +274,21 @@ Address ast_call_to_ir(ASTCall* ast_call, IR* ir)
 }
 
 // TODO(Filip Nyahay, 17-11-2026): ast_value_to_ir would be very usefel, should add it
-void ast_var_def_to_ir(ASTStatement* ast_stmt, IR* ir)
+
+Address ast_value_to_ir(ASTValue* ast_value, IR* ir)
 {
-    Address initializer = {0};
-    switch (ast_stmt->data.variable_def.initializer->kind) {
+    switch (ast_value->kind) {
         case AST_VALUE_EXPRESSION:
-            initializer = ast_expression_to_ir(
-                    ast_stmt->data.variable_def.initializer->data.expression,
-                    ir
-            );
-        break;
+            return ast_expression_to_ir(ast_value->data.expression, ir);
 
         case AST_VALUE_CALL:
-            initializer = ast_call_to_ir(
-                    ast_stmt->data.variable_def.initializer->data.call,
-                    ir
-            );
-        break;
+            return ast_call_to_ir(ast_value->data.call, ir);
     }
+}
+
+void ast_var_def_to_ir(ASTStatement* ast_stmt, IR* ir)
+{
+    Address initializer = ast_value_to_ir(ast_stmt->data.variable_def.initializer, ir);
     Address dest = address_name(ast_stmt->data.variable_def.symbol);
 
     local_name_create(&ir->locals, ast_stmt->data.variable_def.symbol);
@@ -295,22 +297,7 @@ void ast_var_def_to_ir(ASTStatement* ast_stmt, IR* ir)
 
 void ast_assign_to_ir(ASTStatement* ast_stmt, IR* ir)
 {
-    Address source = {0};
-    switch (ast_stmt->data.assignment.value->kind) {
-        case AST_VALUE_EXPRESSION:
-            source = ast_expression_to_ir(
-                    ast_stmt->data.assignment.value->data.expression,
-                    ir
-            );
-        break;
-
-        case AST_VALUE_CALL:
-            source = ast_call_to_ir(
-                    ast_stmt->data.assignment.value->data.call,
-                    ir
-            );
-        break;
-    }
+    Address source = ast_value_to_ir(ast_stmt->data.assignment.value, ir);
     Address dest = address_name(ast_stmt->data.assignment.target_symbol);
 
     ir_add_instruction(ir, instruction_copy(dest, source));
@@ -318,22 +305,18 @@ void ast_assign_to_ir(ASTStatement* ast_stmt, IR* ir)
 
 void ast_return_to_ir(ASTStatement* ast_stmt, IR* ir)
 {
-    debug_println("Not implemented");
-    exit(99);
+    ir_add_instruction(ir,
+            instruction_return(
+                address_temp(new_temp(ir->ctx)),
+                ast_value_to_ir(ast_stmt->data.return_stmt.value, ir)
+            )
+    );
 }
 
 // NOTE: there might be a need to add a copy at the end but not sure now
-void ast_value_to_ir(ASTStatement* ast_stmt, IR* ir)
+void ast_value_stmt_to_ir(ASTStatement* ast_stmt, IR* ir)
 {
-    switch (ast_stmt->data.value_stmt.value->kind) {
-        case AST_VALUE_EXPRESSION:
-            ast_expression_to_ir(ast_stmt->data.value_stmt.value->data.expression, ir);
-        break;
-
-        case AST_VALUE_CALL:
-            ast_call_to_ir(ast_stmt->data.value_stmt.value->data.call, ir);
-        break;
-    }
+    ast_value_to_ir(ast_stmt->data.value_stmt.value, ir);
 }
 
 void ast_if_to_ir(ASTStatement* ast_stmt, IR* ir)
@@ -391,7 +374,7 @@ void ast_stmt_to_ir(ASTStatement* ast_stmt, IR* ir)
         break;
 
         case AST_STMT_VALUE:
-            ast_value_to_ir(ast_stmt, ir);
+            ast_value_stmt_to_ir(ast_stmt, ir);
         break;
 
         case AST_STMT_IF:
@@ -415,15 +398,7 @@ void ast_body_to_ir(ASTBody* ast_body, IR* ir)
 {
     switch (ast_body->kind) {
         case AST_BODY_VALUE:
-            switch (ast_body->data.value->kind) {
-                case AST_VALUE_EXPRESSION:
-                    ast_expression_to_ir(ast_body->data.value->data.expression, ir);
-                break;
-
-                case AST_VALUE_CALL:
-                    ast_call_to_ir(ast_body->data.value->data.call, ir);
-                break;
-            }
+            ast_value_to_ir(ast_body->data.value, ir);
         break;
 
         case AST_BODY_BLOCK:

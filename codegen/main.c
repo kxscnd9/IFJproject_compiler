@@ -35,7 +35,8 @@ int main(int argc, char** argv) {
     // print_ir(fun_ir);
     // printf("\n");
 
-    printf(".IFJcode26\n\n");
+    printf(".IFJcode26\n");
+    printf("CREATEFRAME\n");
 
     generate_builtins(stdout);
 
