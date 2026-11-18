@@ -1,6 +1,192 @@
 #include "sem_analyzer.h"
 
 
+
+int semantic_analyze(ASTProgram *program)
+{
+	if (program == NULL) {
+		return 6;
+	}
+	
+	for (size_t i = 0; i < program->function_count; ++i) {
+		ASTFunction *function = &program->functions[i];
+		if (function == NULL || function->body == NULL) {
+			return 6;
+		}
+		
+		ASTBody *body = function->body;
+		if (analyze_body(body) != 0) {
+			return 6;
+		}
+	}
+	return 0;
+}
+
+
+int analyze_statement(const ASTStatement *stmt)
+{
+	if (stmt == NULL) {
+		return 6;
+	}
+
+	SemType sem_type;
+	ASTExpression *expression = NULL;
+	ASTValue *value = NULL;
+
+	switch (stmt->kind) {
+		case AST_STMT_ASSIGNMENT:
+			value = stmt->data.assignment.value;
+			if (analyze_value(value, &sem_type) != 0) {
+				return 6;
+			}
+			break;
+		
+		case AST_STMT_VALUE:
+			value = stmt->data.value_stmt.value;
+			if (analyze_value(value, &sem_type) != 0) {
+				return 6;
+			}
+			break;
+
+		case AST_STMT_VARIABLE_DEF:
+			value = stmt->data.variable_def.initializer;
+			if (analyze_value(value, &sem_type) != 0) {
+				return 6;
+			}
+			break; 
+		
+		case AST_STMT_RETURN:
+			value = stmt->data.return_stmt.value;
+			if (value != NULL && analyze_value(value, &sem_type) != 0) {
+				return 6;
+			}
+			break;
+		
+		case AST_STMT_IF: {
+			expression = stmt->data.if_stmt.condition;
+			if (analyze_expression_type(expression, &sem_type) != 0) {
+				return 6;
+			}
+			
+			if (sem_type != SEM_TYPE_BOOL) {
+				return 6;
+			}
+
+		if (analyze_block(stmt->data.if_stmt.then_branch) != 0) {
+			return 6;
+		}
+
+		if (stmt->data.if_stmt.else_branch != NULL &&
+			analyze_block(stmt->data.if_stmt.else_branch) != 0) {
+			return 6;
+		}
+			break;
+		}
+		
+		case AST_STMT_WHILE: {
+			expression = stmt->data.while_stmt.condition;
+			if (analyze_expression_type(expression, &sem_type) != 0) {
+				return 6;
+			}
+			
+			if (sem_type != SEM_TYPE_BOOL) {
+				return 6;
+			}
+			
+			if (analyze_block(stmt->data.while_stmt.body) != 0) {
+				return 6;
+			}
+			break;
+		}
+
+		
+		default:
+			return 6;
+
+	}
+
+	return 0;
+}
+
+int analyze_value(const ASTValue *value, SemType *out_type)
+{
+	if (value == NULL){
+		return 6;
+	}
+
+	if (value->kind == AST_VALUE_EXPRESSION)
+	{
+		ASTExpression *expression = value->data.expression;
+	
+		if (analyze_expression_type(expression, out_type) != 0) {
+					return 6;
+		}
+
+	}
+	else if (value->kind == AST_VALUE_CALL)
+	{
+		
+	}
+	return 0;
+}
+
+int analyze_body(const ASTBody *body)
+{
+	if (body == NULL) {
+		return 6;
+	}
+
+	switch (body->kind) {
+				case AST_BODY_VALUE: {
+					ASTValue *value = body->data.value;
+					
+					if (value == NULL) {
+						return 6;
+					}
+
+					SemType sem_type;
+					if (analyze_value(value, &sem_type) != 0) {
+						return 6;
+					}
+					break;
+				}
+				case AST_BODY_BLOCK: {
+					ASTBlock *block = body->data.block;
+					
+					if (block == NULL) {
+						return 6;
+					}
+
+					if (analyze_block(block) != 0) {
+						return 6;
+					}
+					
+					break;
+				}
+			default:
+				return 6;
+
+		}
+
+	return 0;
+}
+
+int analyze_block(const ASTBlock *block)
+{
+	if (block == NULL) {
+		return 6;
+	}
+
+	for (size_t i = 0; i < block->stmt_count; ++i) {
+		if (block->statements[i] == NULL ||
+			analyze_statement(block->statements[i]) != 0) {
+			return 6;
+		}
+	}
+
+	return 0;
+}
+
 static int analyze_expression_type(const ASTExpression *expr, SemType *out_type)
 {
 	if (expr == NULL || out_type == NULL) {
@@ -25,11 +211,11 @@ static int analyze_expression_type(const ASTExpression *expr, SemType *out_type)
 			return 0;
 
 		case AST_EXPR_ID: {
-			if (expr->data.identifier.symbol == NULL) {
+			if (expr->data.identifier == NULL) {
 				return 6;
 			}
 
-			switch (expr->data.identifier.symbol->data_type) {
+			switch (expr->data.identifier->data_type) {
 				case T_INT:
 					*out_type = SEM_TYPE_INT;
 					return 0;
@@ -124,5 +310,5 @@ static int analyze_expression_type(const ASTExpression *expr, SemType *out_type)
 
 		default:
 			return 6;
-}
+	}
 }
