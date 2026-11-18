@@ -200,16 +200,9 @@ static int parser_get_function_symbol (Parser *parser, const char *name, SymbolD
     while (global_scope->parent != NULL) {
         global_scope = global_scope->parent;
     }
-    //
-    // SymbolData *symbol = st_search(global_scope, name);
+    SymbolData* symbol = scope_table_is_declared(parser->scopes, name);
 
-    SymbolData* symbol2 = scope_table_is_declared(parser->scopes, name);
-
-    if (symbol2 == NULL || symbol2->sym_type != S_FUNC) {
-        // const ParserBuiltin *builtin = parser_find_builtin(name);
-        //
-        // DataType return_type = builtin != NULL ? builtin->return_type : T_INFERRED;
-
+    if (symbol == NULL || symbol->sym_type != S_FUNC) {
         SymbolData* new_symbol = symbol_new(
                 (char*)name,
                 S_FUNC,
@@ -224,11 +217,11 @@ static int parser_get_function_symbol (Parser *parser, const char *name, SymbolD
         return 0;
     }
 
-    if (symbol2->sym_type != S_FUNC) {
+    if (symbol->sym_type != S_FUNC) {
         return 4;
     }
 
-    *out_symbol = symbol2;
+    *out_symbol = symbol;
     return 0;
 }
 
@@ -487,10 +480,12 @@ static int parser_parse_parameter (Parser *parser, const ASTFunction *function, 
     symbol->key = name;
     symbol->sym_type = S_PARAM;
     symbol->data_type = type;
+    symbol->block_id = parser->scopes->stack->block_id;
 
     result = scope_table_declare(parser->scopes, symbol);
     if (result != 0) {
         result = 99;
+        free(symbol);
         free(name);
         return result;
     }
@@ -506,8 +501,6 @@ static int parser_parse_parameter (Parser *parser, const ASTFunction *function, 
     // }
 
     *out_param = symbol;
-
-    free(name);
     return 0;
 }
 
@@ -529,6 +522,11 @@ static int parser_parse_param_list (Parser *parser, ASTFunction *function)
     // NOTE (Filip Nyahay, 17-11-2026):
     // Reallocating every call is diabolical
     // please refactor this ;-;
+
+    // should be fixed now
+
+    size_t capacity = 0;
+
     while (true) {
         SymbolData *param = NULL;
 
@@ -537,20 +535,27 @@ static int parser_parse_param_list (Parser *parser, ASTFunction *function)
             return result;
         }
 
-        if (function->param_count >= SIZE_MAX / sizeof *function->params) {
-            return 99;
+        if (function->param_count == capacity) {
+            size_t max_capacity = SIZE_MAX / sizeof *function->params;
+
+            if (capacity == max_capacity) {
+                return 99;
+            }
+
+            size_t new_capacity = capacity == 0 ? 8 : capacity > max_capacity / 2 ? max_capacity : capacity * 2;
+            if (new_capacity > max_capacity) {
+                new_capacity = max_capacity;
+            }
+
+            SymbolData **new_params = realloc(function->params, new_capacity * sizeof *function->params);
+            if (new_params == NULL) {
+                fprintf(stderr, "\n[PARSER]\nUnable to allocate memory for params.\n");
+                return 99;
+            }
+
+            function->params = new_params;
+            capacity = new_capacity;
         }
-
-        size_t new_count = function->param_count + 1;
-
-        SymbolData **new_params = realloc(function->params, new_count * sizeof *function->params);
-
-        if (new_params == NULL) {
-            fprintf(stderr, "\n[PARSER]\nUnable to allocate memory for params.\n");
-            return 99;
-        }
-
-        function->params = new_params;
         function->params[function->param_count] = param;
         function->param_count++;
 
