@@ -203,7 +203,6 @@ static const char* symbol_data_type_to_str[] = {
     [T_UNIT]     = "Unit",
     [T_BOOL]     = "Bool",
     [T_INFERRED] = "[to infer]",
-    [T_UNKNOWN]  = "[unknown]",
 };
 
 static void symbol_dump(SymbolData symbol) {
