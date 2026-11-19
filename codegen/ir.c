@@ -7,13 +7,11 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <assert.h>
 
 #include "ir.h"
 #include "../parser/ast/ast.h"
 #include "tac.h"
-
-#define debug_println(msg) \
-    fprintf(stderr, "%s %s\n", __func__, (msg));
 
 #define INIT_INSTRUCTIONS_CAP 64
 
@@ -126,6 +124,11 @@ uint64_t new_temp(IR_Context* ctx)
     return ctx->temp_id++;
 }
 
+void temporaries_reset(IR_Context* ctx)
+{
+    ctx->temp_id = 0;
+}
+
 void reset_temporary_count(IR_Context* ctx)
 {
     ctx->temp_id = 0;
@@ -170,13 +173,63 @@ const BinaryOperation ast_expr_op_to_ir_op[] = {
     [AST_OP_MULTIPLY]      = Op_Mul,
     [AST_OP_DIVIDE]        = Op_Div,
     [AST_OP_LESS]          = Op_Lt,
-    [AST_OP_LESS_EQUAL]    = Op_None,
+    [AST_OP_LESS_EQUAL]    = Op_Gte,
     [AST_OP_GREATER]       = Op_Gt,
-    [AST_OP_GREATER_EQUAL] = Op_None,
+    [AST_OP_GREATER_EQUAL] = Op_Lte,
     [AST_OP_EQUAL]         = Op_Eq,
-    [AST_OP_NOT_EQUAL]     = Op_None,
+    [AST_OP_NOT_EQUAL]     = Op_Not_Eq,
     [AST_OP_NEGATE]        = Op_Not
 };
+
+static Address ast_expression_binary_to_ir(ASTExpression* ast_expr, IR* ir)
+{
+    ifj_assert(ast_expr->type == AST_EXPR_BINARY);
+    // Lets see if i can lover Gte, Lte and Not_Eq in codegen
+    Address lhs = ast_expression_to_ir(ast_expr->data.binary.left, ir);
+    Address rhs = ast_expression_to_ir(ast_expr->data.binary.right, ir);
+    BinaryOperation op = ast_expr_op_to_ir_op[ast_expr->data.binary.operator];
+    Address res = address_temp(new_temp(ir->ctx));
+
+    Instruction binary_operation = instruction_binary(res, op, lhs, rhs);
+    ir_add_instruction(ir, binary_operation);
+
+    return res;
+}
+
+static Address ast_expression_compound_relop_to_ir(ASTExpression* ast_expr, IR* ir)
+{
+    ifj_assert(
+            ast_expr->type == AST_EXPR_BINARY &&
+            (ast_expr->data.binary.operator == AST_OP_GREATER_EQUAL ||
+            ast_expr->data.binary.operator == AST_OP_LESS_EQUAL),
+            "Only compound relation operators"
+    );
+
+    BinaryOperation relop = ast_expr->data.binary.operator == AST_OP_GREATER_EQUAL
+        ? Op_Gt
+        : Op_Lt;
+
+    BinaryOperation relop_eq = ast_expr->data.binary.operator == AST_OP_GREATER_EQUAL
+        ? Op_Gte
+        : Op_Lte;
+
+    Address lhs = ast_expression_to_ir(ast_expr->data.binary.left, ir);
+    Address rhs = ast_expression_to_ir(ast_expr->data.binary.right, ir);
+
+    Address relop_res = address_temp(new_temp(ir->ctx));
+    Instruction relop_inst = instruction_binary(relop_res, relop, lhs, rhs);
+    ir_add_instruction(ir, relop_inst);
+
+    Address eq_res = address_temp(new_temp(ir->ctx));
+    Instruction eq = instruction_binary(eq_res, Op_Eq, lhs, rhs);
+    ir_add_instruction(ir, eq);
+
+    Address relop_eq_res = address_temp(new_temp(ir->ctx));
+    Instruction relop_eq_inst = instruction_binary(relop_eq_res, relop_eq, relop_res, eq_res);
+    ir_add_instruction(ir, relop_inst);
+
+    return relop_eq_res;
+}
 
 Address ast_expression_to_ir(ASTExpression* ast_expr, IR* ir)
 {
@@ -207,18 +260,14 @@ Address ast_expression_to_ir(ASTExpression* ast_expr, IR* ir)
             exit(99);
         } break;
 
-        // TODO: add special lowering step for rel. ops (Lte, Gte, Not_Eq)
-        case AST_EXPR_BINARY: {
-            Address lhs = ast_expression_to_ir(ast_expr->data.binary.left, ir);
-            Address rhs = ast_expression_to_ir(ast_expr->data.binary.right, ir);
-            BinaryOperation op = ast_expr_op_to_ir_op[ast_expr->data.binary.operator];
-            Address res = address_temp(new_temp(ir->ctx));
-
-            Instruction binary_operation = instruction_binary(res, op, lhs, rhs);
-            ir_add_instruction(ir, binary_operation);
-
-            return res;
-        } break;
+        case AST_EXPR_BINARY:
+            switch (ast_expr->data.binary.operator) {
+                case AST_OP_GREATER_EQUAL:
+                case AST_OP_LESS_EQUAL:
+                    return ast_expression_compound_relop_to_ir(ast_expr, ir);
+                default:
+                    return ast_expression_binary_to_ir(ast_expr, ir);
+            }
 
         default:
             debug_println("Unreachable");

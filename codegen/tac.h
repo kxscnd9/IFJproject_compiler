@@ -10,6 +10,24 @@
 #include <stdint.h>
 #include "../symtable/symtable.h"
 
+/**
+ * Assert macro for ifj compiler project
+ * used to assert the state of the program
+ * like validity of passed arguments.
+ *
+ * when assertion failes, the macro calls
+ * exit with code 99, meaning internal compiler error
+ */
+#define ifj_assert(_e, ...) \
+    if (!(_e)) { \
+        fprintf(stderr, "assertion failed (%s.c): " __VA_ARGS__ "\n", __func__); \
+        exit(99); \
+    }
+
+#define debug_println(msg) \
+    fprintf(stderr, "%s %s\n", __func__, (msg));
+
+
 // Three Address Code (TAC) Intermediate Representation
 // Heavily inspired by chapter 6 in the dragon Compiler book
 
@@ -75,9 +93,12 @@ typedef enum BinaryOperation {
     Op_Sub,
     Op_Mul,
     Op_Div,
-    Op_Gt, // Op_Gte shouldnt be necessary since it lowers to Gt Eq
-    Op_Lt, // Lte same as Gte
-    Op_Eq, // Not_Eq same ast Gte, Lte shoudl be Eq Not
+    Op_Gt,
+    Op_Gte,
+    Op_Lt,
+    Op_Lte,
+    Op_Eq,
+    Op_Not_Eq,
     Op_Not,
 } BinaryOperation;
 
