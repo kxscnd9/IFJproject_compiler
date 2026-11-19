@@ -13,11 +13,6 @@
 
 #include "../../symtable/symtable.h"
 
-// typedef struct {
-//     SymbolData *symbol;
-//     SymTable *declaring_scope;
-// } ASTSymbolRef;
-
 // expression node types
 
 typedef enum {
