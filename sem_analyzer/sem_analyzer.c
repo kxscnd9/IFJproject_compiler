@@ -107,10 +107,6 @@ int analyze_statement(const ASTStatement *stmt)
 			}
 
 			if (stmt->data.variable_def.symbol->data_type == T_INFERRED) {
-				if (sem_type == T_UNKNOWN) {
-					return 6;
-				}
-
 				stmt->data.variable_def.symbol->data_type =
 					sem_type;
 			} else if (!types_compatible(
@@ -193,8 +189,7 @@ int analyze_statement(const ASTStatement *stmt)
  */
 static bool types_compatible(DataType expected, DataType actual)
 {
-	if (expected == T_UNKNOWN || actual == T_UNKNOWN ||
-		expected == T_INFERRED || actual == T_INFERRED) {
+	if (expected == T_INFERRED || actual == T_INFERRED) {
 		return false;
 	}
 
@@ -474,7 +469,6 @@ static int analyze_expression_type(const ASTExpression *expr, DataType *out_type
 					return 0;
 				case T_INFERRED:
 				default:
-					*out_type = T_UNKNOWN;
 					return 6;
 			}
 		}
