@@ -475,16 +475,7 @@ static int parser_parse_parameter (Parser *parser, const ASTFunction *function, 
         }
     }
 
-<<<<<<< HEAD
-    // TODO: use the new symbol creation API
-    SymbolData* symbol = malloc(sizeof(SymbolData));
-    symbol->key = name;
-    symbol->sym_type = S_PARAM;
-    symbol->data_type = type;
-    symbol->block_id = parser->scopes->stack->block_id;
-=======
     SymbolData* symbol = symbol_new(name, S_PARAM, type);
->>>>>>> 6cf3f1c (codegen: function calling in a working state, parser: fixed a memory issue with symbol names)
 
     result = scope_table_declare(parser->scopes, symbol);
     if (result != 0) {
@@ -495,11 +486,7 @@ static int parser_parse_parameter (Parser *parser, const ASTFunction *function, 
     }
 
     *out_param = symbol;
-<<<<<<< HEAD
-=======
-
     //free(name);
->>>>>>> 6cf3f1c (codegen: function calling in a working state, parser: fixed a memory issue with symbol names)
     return 0;
 }
 
