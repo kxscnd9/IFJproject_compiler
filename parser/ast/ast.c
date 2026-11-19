@@ -84,7 +84,7 @@ static void *ast_reserve_space (void *items, size_t count, size_t *capacity, siz
    }
 
    size_t max_capacity = SIZE_MAX / item_size;
-   
+
    if (count >= max_capacity) {
       return NULL;
    }
@@ -121,10 +121,9 @@ ASTExpression *ast_expression_create_string (const char *value)
 
    char *copy = ast_copy_text(value);
    if (copy == NULL) {
-      free(expression);
       return NULL;
    }
-   
+
    expression->type = AST_EXPR_STRING;
    expression->data.string_value = copy;
 
@@ -411,7 +410,6 @@ ASTStatement *ast_stmt_create (ASTStatementKind kind)
          break;
 
       default:
-         free(statement);
          return NULL;
    }
 
