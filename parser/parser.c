@@ -1,6 +1,6 @@
 /**
  * @file    parser.c
- * @author  Petr Kolar <xkolarp00>
+ * @author  Petr Kolar <xkolarp00>, Filip Nyahay <xnyahaf00>
  * @date    Created : 22.10.2026
  *          Last modified : 3.11.2026
  * @brief   AST construction, syntax analysis implementation
@@ -192,9 +192,6 @@ static int parser_get_function_symbol (Parser *parser, const char *name, SymbolD
         return 99;
     }
 
-    // NOTE (Filip Nyahay, 17-11-2026):
-    // add utility function to scope table
-    // to lookup table using a key or a symbol
     SymTable *global_scope = parser->scopes->stack;
 
     while (global_scope->parent != NULL) {
@@ -1323,7 +1320,7 @@ static int parser_parse_body (Parser *parser, size_t header_indent, ASTBody **ou
 
     if (parser->current.type == TOKEN_NEWLINE || parser->current.type == TOKEN_INDENTATION) {
         ASTBlock *block = NULL;
-        
+
         int result = parser_parse_block(parser, header_indent, false, &block);
         if (result != 0) {
             return result;

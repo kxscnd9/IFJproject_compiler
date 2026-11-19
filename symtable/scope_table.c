@@ -56,15 +56,40 @@ void scope_table_exit_scope(ScopeTable* st)
     st->stack = parent;
 }
 
+SymTable* scope_table_get_global_scope(ScopeTable* st)
+{
+    SymTable* res = st->stack;
+    while (res->parent != NULL) {
+        res = res->parent;
+    }
+    return res;
+}
+
+static int scope_table_insert(SymTable* symtab, SymbolData* symbol, size_t block_id)
+{
+    assert(symtab != NULL && "Cant insert into NULL table");
+    assert(symbol != NULL && "Cant insert NULL symbol");
+
+    symbol->block_id = block_id;
+    bool ok = st_insert(symtab, symbol);
+    if (ok != true) {
+        return 1;
+    }
+    return 0;
+}
+
 int scope_table_declare(ScopeTable* st, SymbolData* symbol)
 {
     assert(st != NULL && "ScopeTable must not be NULL");
 
-    bool ok = st_insert(st->stack, symbol);
-    if (ok != true) {
-        return -1; // Key already exists
-    }
-    return 0;
+    return scope_table_insert(st->stack, symbol, st->block_id);
+}
+
+int scope_table_declare_in_scope(ScopeTable* st, SymTable* given_scope, SymbolData* symbol)
+{
+    assert(given_scope != NULL && "Scope must not be NULL");
+
+    return scope_table_insert(given_scope, symbol, st->block_id);
 }
 
 SymbolData* scope_table_is_declared(ScopeTable* st, const char* key)
@@ -88,6 +113,14 @@ SymbolData* scope_table_is_declared_in_current_scope(ScopeTable* st, const char*
     assert(key != NULL && "Cant lookup for NULL key");
 
     return st_search(st->stack, key);
+}
+
+SymbolData* scope_table_is_declared_in_scope(SymTable* given_scope, const char* key)
+{
+    assert(given_scope != NULL && "Scope must not be NULL");
+    assert(key != NULL && "Cant lookup for NULL key");
+
+    return st_search(given_scope, key);
 }
 
 void scope_table_dump(ScopeTable* st)

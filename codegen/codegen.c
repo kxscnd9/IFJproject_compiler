@@ -90,8 +90,7 @@ static const char* emit_target_symbol_string_literal(Address string_literal)
 
 static const char* emit_target_symbol_unit_literal(Address unit_literal)
 {
-    fprintf(stderr, "i dont know man");
-    return "??";
+    return "nil@nil";
 }
 
 static const char* emit_target_symbol_literal(Address literal)
