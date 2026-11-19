@@ -24,6 +24,7 @@ static void generate_builtin_print(FILE* output_file)
     "DEFVAR LF@value_0\n"
     "POPS LF@value_0\n"
     "WRITE LF@value_0\n"
+    "POPFRAME\n"
     "RETURN\n"
     "\n";
 
@@ -79,19 +80,57 @@ static const char* emit_target_symbol_double_literal(Address double_literal)
     return double_buf;
 }
 
+static const char* make_valid_target_string(const char* s)
+{
+    ifj_assert(s != NULL);
+
+    size_t strlen = 0;
+    size_t extra_len = 0;
+
+    for (size_t i = 0; s[i] != '\0'; i++) {
+        strlen++;
+        unsigned char c = (unsigned char)s[i];
+        if ((c >= 0 && c <= 32) || c == 35 || c == 92) {
+            extra_len += 3; // 32 -> \xyz (3 char)
+        }
+    }
+
+    char* target_str = calloc(strlen + extra_len + 1, sizeof(char));
+    if (target_str == NULL) {
+        debug_println("Allocation failed, exiting error code with 99");
+        exit(99);
+    }
+
+    size_t offset = 0;
+    for (size_t i = 0; i < strlen; i++) {
+        unsigned char c = (unsigned char)s[i];
+        if ((c >= 0 && c <= 32) || c == 35 || c == 92) {
+            offset += sprintf(target_str + offset, "\\%.3d", c);
+        }
+        else {
+            target_str[offset++] = s[i];
+        }
+    }
+
+    return target_str;
+}
+
 static const char* emit_target_symbol_string_literal(Address string_literal)
 {
+    const char* valid_target_string = make_valid_target_string(string_literal.as.constant.as.String);
     // string@ (7 chars), \0 (1 char)
-    const size_t buf_size = strlen(string_literal.as.constant.as.String) + 7 + 1;
+    const size_t buf_size = strlen(valid_target_string) + 7 + 1;
     char* string_buf = calloc(buf_size * sizeof(char), sizeof(char));
-    snprintf(string_buf, buf_size, "string@%s", string_literal.as.constant.as.String);
+
+    snprintf(string_buf, buf_size,
+            "string@%s", valid_target_string);
+
     return string_buf;
 }
 
 static const char* emit_target_symbol_unit_literal(Address unit_literal)
 {
-    fprintf(stderr, "i dont know man");
-    return "??";
+    return "nil@nil";
 }
 
 static const char* emit_target_symbol_literal(Address literal)
@@ -141,28 +180,45 @@ const char* emit_target_symbol(Address address, StorageSpecifier storage)
     }
 }
 
+void codegen_emit_binary_op(Instruction instruction, FILE* output_file)
+{
+    ifj_assert(instruction.opcode == Opcode_Binary);
+
+    switch (instruction.binary_operation) {
+        case Op_Add: printf("ADD "); break;
+        case Op_Sub: printf("SUB "); break;
+        case Op_Mul: printf("MUL "); break;
+        // TODO (Filip Nyahay, 19-11-2026):
+        // there is div and idiv fix needed
+        case Op_Div: printf("IDIV "); break;
+        case Op_Gt: printf("GT "); break;
+        case Op_Gte: printf("OR "); break;
+        case Op_Lt: printf("LT "); break;
+        case Op_Lte: printf("OR "); break;
+        case Op_Eq:
+        case Op_Not_Eq:
+            printf("EQ "); break;
+        default:
+            debug_println("Compound operation passed");
+            exit(99);
+    }
+
+    printf("%s %s %s\n",
+        emit_target_symbol(instruction.result, LF),
+        emit_target_symbol(instruction.arg1, LF),
+        emit_target_symbol(instruction.arg2, LF)
+    );
+
+    if (instruction.binary_operation == Op_Not_Eq) {
+        printf("NOT %s\n", emit_target_symbol(instruction.result, LF));
+    }
+}
+
 void codegen_emit(Instruction instruction, FILE* output_file)
 {
     switch (instruction.opcode) {
         case Opcode_Binary:
-            switch (instruction.binary_operation) {
-                case Op_Add: printf("ADD "); break;
-                case Op_Sub: printf("SUB "); break;
-                case Op_Mul: printf("MUL "); break;
-                case Op_Div: printf("IDIV "); break;
-                case Op_Gt: printf("GT "); break;
-                case Op_Lt: printf("LT "); break;
-                case Op_Eq: printf("EQ "); break;
-                default:
-                    printf("Not yet\n");
-                    return;
-            }
-            printf("%s %s %s\n",
-                emit_target_symbol(instruction.result, LF),
-                emit_target_symbol(instruction.arg1, LF),
-                emit_target_symbol(instruction.arg2, LF)
-            );
-
+            codegen_emit_binary_op(instruction, output_file);
         break;
 
         case Opcode_Copy:
@@ -202,9 +258,8 @@ void codegen_emit(Instruction instruction, FILE* output_file)
         case Opcode_Funcall:
             printf("CALL $%s\n", instruction.arg1.as.name->key);
             if (instruction.arg1.as.name->data_type != T_UNIT) {
-                printf("POPS %s\n", emit_target_symbol(instruction.result, TF));
+                printf("POPS %s\n", emit_target_symbol(instruction.result, LF));
             }
-            printf("POPFRAME\n");
         break;
 
         case Opcode_Param:

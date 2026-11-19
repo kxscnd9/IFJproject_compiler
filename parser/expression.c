@@ -396,7 +396,6 @@ static void expression_stack_clear (ExpressionStack *stack)
         ast_expression_destroy(stack->items[i].expression);
     }
 
-    free(stack->items);
     expression_stack_init(stack);
 }
 
@@ -651,11 +650,9 @@ static int expression_create_operand (Parser *parser, const struct token *token,
             double value = strtod(text, &end);
 
             if (end == text || *end != '\0' || !isfinite(value)) {
-                free(text);
                 return 1;
             }
 
-            free(text);
             expression = ast_expression_create_double(value);
         } break;
         
@@ -665,6 +662,8 @@ static int expression_create_operand (Parser *parser, const struct token *token,
         
         case TOKEN_ID: {
             SymbolData* symbol =  scope_table_is_declared(parser->scopes, token->value);
+            
+            // TODO (Filip Nyahay, 19-11-2026): semnatic check !!!!!!
 
             // NOTE (Filip Nyahay, 17-11-2026):
             // Due to changes in symbol management in the parser
@@ -898,12 +897,18 @@ static int expression_reduce (ExpressionStack *stack)
 
     size_t old_count = stack->count;
 
-    stack->items[marker_idx] = (ExpressionStackItem)
-    {.kind = EXPR_ITEM_EXPRESSION, .terminal = PREC_TERMINAL_COUNT, .expression = parent};
-    
+    stack->items[marker_idx] = (ExpressionStackItem) {
+        .kind = EXPR_ITEM_EXPRESSION,
+        .terminal = PREC_TERMINAL_COUNT,
+        .expression = parent
+    };
+
     for (size_t i = marker_idx + 1; i < old_count; i++) {
-        stack->items[i] = (ExpressionStackItem) 
-        {.kind = EXPR_ITEM_MARKER, .terminal = PREC_TERMINAL_COUNT, .expression = NULL};
+        stack->items[i] = (ExpressionStackItem) {
+            .kind = EXPR_ITEM_MARKER,
+            .terminal = PREC_TERMINAL_COUNT,
+            .expression = NULL
+        };
     }
 
     stack->count = marker_idx + 1;

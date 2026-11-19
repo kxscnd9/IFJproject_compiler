@@ -19,7 +19,7 @@
 
 
 static const struct keyword keywords[] = {
-    {"def", TOKEN_DEF},  
+    {"def", TOKEN_DEF},
     {"String", TOKEN_STRING},
     {"do", TOKEN_DO},
     {"then", TOKEN_THEN},
@@ -495,7 +495,7 @@ struct token get_next_token(struct scanner *scanner)
                             append_char(&token, '0');
                             if (scanner->current_char != EOF)
                             
-                            unget_char(scanner, scanner->current_char);
+                                unget_char(scanner, scanner->current_char);
 
                             token.type = TOKEN_INT_LITERAL;
                             scanner->current_state = STATE_START;

@@ -16,6 +16,16 @@ void print_ir(IR ir) {
     }
 }
 
+const char* get_main_function_name(ASTProgram* ast)
+{
+    for (size_t i = 0; i < ast->function_count; i++) {
+        if (ast->functions[i].is_main) {
+            return ast->functions[i].symbol->key;
+        }
+    }
+    return NULL;
+}
+
 int main(int argc, char** argv) {
     struct scanner lexer = {0};
     init_scanner(&lexer, stdin);
@@ -29,19 +39,27 @@ int main(int argc, char** argv) {
     }
 
     IR_Context ctx = {0};
-    IR fun_ir = ir_new(ast->functions[0].symbol, &ctx);
-    ast_function_to_ir(&ast->functions[0], &fun_ir);
-
-    // print_ir(fun_ir);
-    // printf("\n");
 
     printf(".IFJcode26\n");
-    printf("JUMP $f\n\n");
-    // printf("CREATEFRAME\n");
+
+    const char* main_fun_name = get_main_function_name(ast);
+    if (main_fun_name == NULL) {
+        fprintf(stderr, "No function marked with @main specifier\n");
+        return 3;
+    }
+
+    printf("JUMP $%s\n\n", main_fun_name);
 
     generate_builtins(stdout);
 
-    generate_target_code(fun_ir, stdout);
+    for (size_t i = 0; i < ast->function_count; i++) {
+        IR fun_ir = ir_new(ast->functions[i].symbol, &ctx);
+        ast_function_to_ir(&ast->functions[i], &fun_ir);
+        generate_target_code(fun_ir, stdout);
+        printf("\n");
+
+        reset_temporary_count(&ctx);
+    }
     printf("\n");
 
     return 0;

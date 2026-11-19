@@ -7,13 +7,11 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <assert.h>
 
 #include "ir.h"
 #include "../parser/ast/ast.h"
 #include "tac.h"
-
-#define debug_println(msg) \
-    fprintf(stderr, "%s %s\n", __func__, (msg));
 
 #define INIT_INSTRUCTIONS_CAP 64
 
@@ -126,6 +124,11 @@ uint64_t new_temp(IR_Context* ctx)
     return ctx->temp_id++;
 }
 
+void temporaries_reset(IR_Context* ctx)
+{
+    ctx->temp_id = 0;
+}
+
 void reset_temporary_count(IR_Context* ctx)
 {
     ctx->temp_id = 0;
@@ -170,13 +173,63 @@ const BinaryOperation ast_expr_op_to_ir_op[] = {
     [AST_OP_MULTIPLY]      = Op_Mul,
     [AST_OP_DIVIDE]        = Op_Div,
     [AST_OP_LESS]          = Op_Lt,
-    [AST_OP_LESS_EQUAL]    = Op_None,
+    [AST_OP_LESS_EQUAL]    = Op_Gte,
     [AST_OP_GREATER]       = Op_Gt,
-    [AST_OP_GREATER_EQUAL] = Op_None,
+    [AST_OP_GREATER_EQUAL] = Op_Lte,
     [AST_OP_EQUAL]         = Op_Eq,
-    [AST_OP_NOT_EQUAL]     = Op_None,
+    [AST_OP_NOT_EQUAL]     = Op_Not_Eq,
     [AST_OP_NEGATE]        = Op_Not
 };
+
+static Address ast_expression_binary_to_ir(ASTExpression* ast_expr, IR* ir)
+{
+    ifj_assert(ast_expr->type == AST_EXPR_BINARY);
+    // Lets see if i can lover Gte, Lte and Not_Eq in codegen
+    Address lhs = ast_expression_to_ir(ast_expr->data.binary.left, ir);
+    Address rhs = ast_expression_to_ir(ast_expr->data.binary.right, ir);
+    BinaryOperation op = ast_expr_op_to_ir_op[ast_expr->data.binary.operator];
+    Address res = address_temp(new_temp(ir->ctx));
+
+    Instruction binary_operation = instruction_binary(res, op, lhs, rhs);
+    ir_add_instruction(ir, binary_operation);
+
+    return res;
+}
+
+static Address ast_expression_compound_relop_to_ir(ASTExpression* ast_expr, IR* ir)
+{
+    ifj_assert(
+            ast_expr->type == AST_EXPR_BINARY &&
+            (ast_expr->data.binary.operator == AST_OP_GREATER_EQUAL ||
+            ast_expr->data.binary.operator == AST_OP_LESS_EQUAL),
+            "Only compound relation operators"
+    );
+
+    BinaryOperation relop = ast_expr->data.binary.operator == AST_OP_GREATER_EQUAL
+        ? Op_Gt
+        : Op_Lt;
+
+    BinaryOperation relop_eq = ast_expr->data.binary.operator == AST_OP_GREATER_EQUAL
+        ? Op_Gte
+        : Op_Lte;
+
+    Address lhs = ast_expression_to_ir(ast_expr->data.binary.left, ir);
+    Address rhs = ast_expression_to_ir(ast_expr->data.binary.right, ir);
+
+    Address relop_res = address_temp(new_temp(ir->ctx));
+    Instruction relop_inst = instruction_binary(relop_res, relop, lhs, rhs);
+    ir_add_instruction(ir, relop_inst);
+
+    Address eq_res = address_temp(new_temp(ir->ctx));
+    Instruction eq = instruction_binary(eq_res, Op_Eq, lhs, rhs);
+    ir_add_instruction(ir, eq);
+
+    Address relop_eq_res = address_temp(new_temp(ir->ctx));
+    Instruction relop_eq_inst = instruction_binary(relop_eq_res, relop_eq, relop_res, eq_res);
+    ir_add_instruction(ir, relop_inst);
+
+    return relop_eq_res;
+}
 
 Address ast_expression_to_ir(ASTExpression* ast_expr, IR* ir)
 {
@@ -207,18 +260,14 @@ Address ast_expression_to_ir(ASTExpression* ast_expr, IR* ir)
             exit(99);
         } break;
 
-        // TODO: add special lowering step for rel. ops (Lte, Gte, Not_Eq)
-        case AST_EXPR_BINARY: {
-            Address lhs = ast_expression_to_ir(ast_expr->data.binary.left, ir);
-            Address rhs = ast_expression_to_ir(ast_expr->data.binary.right, ir);
-            BinaryOperation op = ast_expr_op_to_ir_op[ast_expr->data.binary.operator];
-            Address res = address_temp(new_temp(ir->ctx));
-
-            Instruction binary_operation = instruction_binary(res, op, lhs, rhs);
-            ir_add_instruction(ir, binary_operation);
-
-            return res;
-        } break;
+        case AST_EXPR_BINARY:
+            switch (ast_expr->data.binary.operator) {
+                case AST_OP_GREATER_EQUAL:
+                case AST_OP_LESS_EQUAL:
+                    return ast_expression_compound_relop_to_ir(ast_expr, ir);
+                default:
+                    return ast_expression_binary_to_ir(ast_expr, ir);
+            }
 
         default:
             debug_println("Unreachable");
@@ -229,49 +278,6 @@ Address ast_expression_to_ir(ASTExpression* ast_expr, IR* ir)
     return dest;
 }
 
-// // NOTE (Filip Nyahay, 17-11-2026):
-// // Please refactor this to be somewhat more normal???
-// Address ast_call_to_ir(ASTCall* ast_call, IR* ir)
-// {
-//     /**
-//      * MAJOR HACK: because of current calling convention,
-//      * I need to create temporary frame for parameters to be passed
-//      * to the function, but emiting every other parameter if done differently
-//      *
-//      * So instead of trying to do some IR instruction manipulation
-//      * a Param instruction with result == Addr_None is meant as a start of a function call
-//      * and it shoudl emit creation of a new temporary frame as well as
-//      * create local variables on the frame for parameters of the function
-//      * so the following emits of param can use them
-//      *
-//      * NOTE (18-11-2026):
-//      * maybe i can always have current local frame, and temporary frame created
-//      * on startup, and after each return just reset the temporary one
-//      * and callee just pushes it, so there is no hasse of when to create it?
-//      */
-//     Instruction param_start = {
-//         .result = Addr_None,
-//         .opcode = Opcode_Param,
-//         .arg1 = address_name(ast_call->function_symbol)
-//     };
-//     ir_add_instruction(ir, param_start);
-//
-//     for (size_t i = 0; i < ast_call->arg_count; i++) {
-//         Address param_res = ast_expression_to_ir(ast_call->arguments[i], ir);
-//         ir_add_instruction(ir,
-//                 instruction_param(param_res,
-//                     address_name(ast_call->function_symbol->function_data.function_params[i])));
-//     }
-//
-//     Address fun_name = address_name(ast_call->function_symbol);
-//     // NOTE: maybe add special address for param count, right now narrowing size_t -> int32
-//     Address param_count = address_int_constant(ast_call->arg_count);
-//     Address res = address_temp(new_temp(ir->ctx));
-//
-//     ir_add_instruction(ir, instruction_funcall(res, fun_name, param_count));
-//
-//     return res;
-// }
 
 // Right now alternative calling convetion where params go onto
 // the stack
@@ -369,7 +375,7 @@ void ast_while_to_ir(ASTStatement* ast_stmt, IR* ir)
     Address body = address_label(new_label(ir->ctx));
     Address end = address_label(new_label(ir->ctx));
 
-    ir_add_instruction(ir, instruction_cond_jmp(cond, body, end));
+    ir_add_instruction(ir, instruction_cond_jmp(cond, end, body));
     ir_add_instruction(ir, instruction_label(body));
 
     ast_block_to_ir(ast_stmt->data.while_stmt.body, ir);
