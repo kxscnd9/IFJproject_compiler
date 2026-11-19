@@ -1,3 +1,10 @@
+/**
+ * @file    sem_analyzer.h
+ * @author  Kristian Duzek <xduzekk00>
+ * @date    Created : 15.11.2026
+ * @brief   Header file for the semantic analyzer
+ */
+
 #ifndef SEM_ANALYZER_H
 #define SEM_ANALYZER_H
 
@@ -12,4 +19,5 @@ int analyze_block(const ASTBlock *block);
 static int analyze_expression_type(const ASTExpression *expr, DataType *out_type);
 static bool types_compatible(DataType expected, DataType actual);
 static int analyze_expression_type(const ASTExpression *expr, DataType *out_type);
+
 #endif
