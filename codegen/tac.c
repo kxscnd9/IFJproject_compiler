@@ -175,7 +175,15 @@ Instruction instruction_param(Address param, Address param_name)
     return (Instruction){
         .result = param,
         .opcode = Opcode_Param,
-        .arg1 = param_name,
+        .arg1 = param_name
+    };
+}
+
+Instruction instruction_return(Address value)
+{
+    return (Instruction){
+        .result = value,
+        .opcode = Opcode_Return,
     };
 }
 
@@ -244,6 +252,12 @@ void instruction_print(Instruction instruction)
         case Opcode_Param:
             printf("param ");
             address_print(instruction.result);
+            printf("\n");
+        break;
+
+        case Opcode_Return:
+            printf("ret ");
+            address_print(instruction.arg1);
             printf("\n");
         break;
 
