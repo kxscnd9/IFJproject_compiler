@@ -107,12 +107,11 @@ int analyze_statement(const ASTStatement *stmt)
 			}
 
 			if (stmt->data.variable_def.symbol->data_type == T_INFERRED) {
-				stmt->data.variable_def.symbol->data_type =
-					sem_type;
-			} else if (!types_compatible(
-					stmt->data.variable_def.symbol->data_type,
-					sem_type
-				)) {
+				stmt->data.variable_def.symbol->data_type = sem_type;
+			} 
+			
+			else if (!types_compatible(stmt->data.variable_def.symbol->data_type,
+					sem_type)){
 				return 6;
 			}
 			break; 
@@ -535,13 +534,10 @@ static int analyze_expression_type(const ASTExpression *expr, DataType *out_type
 				case AST_OP_GREATER_EQUAL:
 				case AST_OP_EQUAL:
 				case AST_OP_NOT_EQUAL:
-				if (are_comparable_types(
-						expr->data.binary.operator,
-						left,
-						right
-					)) {
+				if (are_comparable_types(expr->data.binary.operator, left, right)) {
 						*out_type = T_BOOL;
-					} else {
+					} 
+					else {
 						return 6;
 					}
 					return 0;
