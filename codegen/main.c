@@ -36,7 +36,8 @@ int main(int argc, char** argv) {
     // printf("\n");
 
     printf(".IFJcode26\n");
-    printf("CREATEFRAME\n");
+    printf("JUMP $f\n\n");
+    // printf("CREATEFRAME\n");
 
     generate_builtins(stdout);
 

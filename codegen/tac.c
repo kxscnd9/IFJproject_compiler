@@ -179,12 +179,11 @@ Instruction instruction_param(Address param, Address param_name)
     };
 }
 
-Instruction instruction_return(Address dest, Address value)
+Instruction instruction_return(Address value)
 {
     return (Instruction){
-        .result = dest,
+        .result = value,
         .opcode = Opcode_Return,
-        .arg1 = value
     };
 }
 

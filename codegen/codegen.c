@@ -19,10 +19,11 @@ static void generate_builtin_print(FILE* output_file)
 {
     const char* print_fun =
     "LABEL $print\n"
-    "DEFVAR TF@value\n"
-    "MOVE TF@value TF@%p_value\n"
+    "CREATEFRAME\n"
     "PUSHFRAME\n"
-    "WRITE LF@value\n"
+    "DEFVAR LF@value_0\n"
+    "POPS LF@value_0\n"
+    "WRITE LF@value_0\n"
     "RETURN\n"
     "\n";
 
@@ -46,12 +47,13 @@ static const char* emit_target_symbol_name(Address name_address, StorageSpecifie
     char* name = calloc(buf_size * sizeof(char), sizeof(char));
     const char* specifier = 0;
     switch (storage) {
-        case TF: specifier = "TF"; break;
-        case LF: specifier = "LF"; break;
-        case GF: specifier = "GF"; break;
+        case TF: specifier = "TF@"; break;
+        case LF: specifier = "LF@"; break;
+        case GF: specifier = "GF@"; break;
+        case NONE: specifier = ""; break;
         default: specifier = "??"; break;
     }
-    snprintf(name, buf_size, "%s@%s_%u",
+    snprintf(name, buf_size, "%s%s_%u",
             specifier,
             name_address.as.name->key,
             name_address.as.name->block_id);
@@ -190,7 +192,7 @@ void codegen_emit(Instruction instruction, FILE* output_file)
             char if_false_lbl[20 + 4 + 1] = {0};
             sprintf(if_false_lbl, "LB_%lu", instruction.arg2.as.label);
 
-            printf("JUMPIFEQ %s %s bool@true\n",
+            printf("JUMPIFEQ %s %s bool@false\n",
                 if_true_lbl,
                 emit_target_symbol(instruction.result, LF)
             );
@@ -199,26 +201,22 @@ void codegen_emit(Instruction instruction, FILE* output_file)
 
         case Opcode_Funcall:
             printf("CALL $%s\n", instruction.arg1.as.name->key);
-            // if there is a return handle it here
+            if (instruction.arg1.as.name->data_type != T_UNIT) {
+                printf("POPS %s\n", emit_target_symbol(instruction.result, TF));
+            }
             printf("POPFRAME\n");
         break;
 
         case Opcode_Param:
-            if (instruction.result.kind == Addr_None) {
-                printf("CREATEFRAME\n");
-                for (size_t i = 0;
-                     i < instruction.arg1.as.name->function_data.params_count;
-                     i++)
-                {
-                    printf("DEFVAR TF@%%p_%s\n",
-                            instruction.arg1.as.name->function_data.function_params[i]->key);
-                }
+            printf("PUSHS %s\n", emit_target_symbol(instruction.result, LF));
+        break;
+
+        case Opcode_Return:
+            if (instruction.result.kind != Addr_None) {
+                printf("PUSHS %s\n", emit_target_symbol(instruction.result, LF));
             }
-            else {
-                printf("MOVE TF@%%p_%s %s\n",
-                        instruction.arg1.as.name->key,
-                        emit_target_symbol(instruction.result, LF));
-            }
+            printf("POPFRAME\n");
+            printf("RETURN\n");
         break;
 
         default:
@@ -238,8 +236,22 @@ void codegen_temp_slot(uint64_t tmp_id, FILE* out)
 int generate_target_code(IR ir, FILE* out)
 {
     printf("LABEL $%s\n", ir.function_symbol->key);
-
+    printf("CREATEFRAME\n");
     printf("PUSHFRAME\n");
+
+    FunctionSymbolData fun_data = ir.function_symbol->function_data;
+
+    for (size_t i = 0; i < fun_data.params_count; i++) {
+        printf("DEFVAR LF@%s_%u\n",
+                fun_data.function_params[i]->key,
+                fun_data.function_params[i]->block_id);
+    }
+
+    for (size_t i = fun_data.params_count; i > 0; i--) {
+        printf("POPS LF@%s_%u\n",
+                fun_data.function_params[i - 1]->key,
+                fun_data.function_params[i - 1]->block_id);
+    }
 
     for (uint64_t i = 0; i < ir.ctx->temp_id; i++) {
         codegen_temp_slot(i, out);

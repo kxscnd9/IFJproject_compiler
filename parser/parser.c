@@ -475,12 +475,16 @@ static int parser_parse_parameter (Parser *parser, const ASTFunction *function, 
         }
     }
 
+<<<<<<< HEAD
     // TODO: use the new symbol creation API
     SymbolData* symbol = malloc(sizeof(SymbolData));
     symbol->key = name;
     symbol->sym_type = S_PARAM;
     symbol->data_type = type;
     symbol->block_id = parser->scopes->stack->block_id;
+=======
+    SymbolData* symbol = symbol_new(name, S_PARAM, type);
+>>>>>>> 6cf3f1c (codegen: function calling in a working state, parser: fixed a memory issue with symbol names)
 
     result = scope_table_declare(parser->scopes, symbol);
     if (result != 0) {
@@ -490,17 +494,12 @@ static int parser_parse_parameter (Parser *parser, const ASTFunction *function, 
         return result;
     }
 
-    // NOTE (Filip Nyahay, 16-11-2026) Why lookup symbol that was just inserted ?
-    // probably because of old symtable api
-    //
-    // SymbolData *symbol = scope_table_search(parser->scopes, name);
-    // if (symbol == NULL) {
-    //     result = 99;
-    //     free(name);
-    //     return result;
-    // }
-
     *out_param = symbol;
+<<<<<<< HEAD
+=======
+
+    //free(name);
+>>>>>>> 6cf3f1c (codegen: function calling in a working state, parser: fixed a memory issue with symbol names)
     return 0;
 }
 
@@ -859,7 +858,7 @@ static int parser_parse_value (Parser *parser, ASTValue **out_value)
         }
 
         result = parser_parse_value_after_id(parser, name, out_value);
-        free(name);
+        // free(name);
         return result;
     }
 
@@ -1180,7 +1179,7 @@ static int parser_parse_stmt (Parser *parser, ASTStatement **out_statement)
         }
 
         result = parser_parse_value_after_id(parser, name, &value);
-        free(name);
+        //free(name);
     } else {
         result = parser_parse_value(parser, &value);
     }

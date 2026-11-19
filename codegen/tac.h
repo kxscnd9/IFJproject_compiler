@@ -95,7 +95,7 @@ Instruction instruction_uncond_jmp(Address lbl);
 Instruction instruction_cond_jmp(Address cond, Address if_true_label, Address if_false_lbl);
 Instruction instruction_funcall(Address result, Address fun_name, Address param_count);
 Instruction instruction_param(Address param, Address param_name);
-Instruction instruction_return(Address dest, Address value);
+Instruction instruction_return(Address value);
 
 void instruction_print(Instruction instruction);
 
