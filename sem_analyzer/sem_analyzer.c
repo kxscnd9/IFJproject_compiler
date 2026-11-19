@@ -266,10 +266,7 @@ static bool is_equality_comparable_type(DataType type)
 	       type == T_STRING || type == T_BOOL || type == T_UNIT;
 }
 
-static bool are_comparable_types(
-	ASTOperator operator,
-	DataType left,
-	DataType right
+static bool are_comparable_types(ASTOperator operator, DataType left, DataType right
 )
 {
 	if (is_numeric_type(left) && is_numeric_type(right)) {
