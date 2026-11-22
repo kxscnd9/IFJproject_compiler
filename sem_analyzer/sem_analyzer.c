@@ -358,17 +358,6 @@ int analyze_block(const ASTBlock *block)
 }
 
 /**
- * @brief Checks whether a data type is numeric.
- *
- * @param type Type to test.
- * @return true for integer and double types, otherwise false.
- */
-static bool is_numeric_type(DataType type)
-{
-	return type == T_INT || type == T_DOUBLE;
-}
-
-/**
  * @brief Checks whether a data type supports equality comparison.
  *
  * @param type Type to test.
@@ -392,10 +381,9 @@ static bool is_equality_comparable_type(DataType type)
  * @param right Type of the right operand.
  * @return true when the operands are valid for the operator, otherwise false.
  */
-static bool are_comparable_types(ASTOperator operator, DataType left, DataType right
-)
+static bool are_comparable_types(ASTOperator operator, DataType left, DataType right)
 {
-	if (is_numeric_type(left) && is_numeric_type(right)) {
+	if ((left == T_INT || left == T_DOUBLE) && (right == T_INT || right == T_DOUBLE)) {
 		return true;
 	}
 
