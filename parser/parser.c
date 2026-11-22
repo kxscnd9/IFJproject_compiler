@@ -7,24 +7,24 @@
  */
 
 #include "parser.h"
-#include "expression.h"
-#include "ast/ast.h"
 
-#include <stdio.h>
-#include <string.h>
-#include <stdlib.h>
 #include <limits.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
-#define parser_error(msg, code) \
+#include "ast/ast.h"
+#include "expression.h"
+
+#define parser_error(msg, code)                     \
     fprintf(stderr, "(%s): %s\n", __func__, (msg)); \
     exit((code));
 
-#define internal_error(msg) \
-    parser_error(msg, 99)
+#define internal_error(msg) parser_error(msg, 99)
 
 typedef struct {
-    const char *name;
+    const char* name;
     DataType return_type;
 
     SymbolData** params;
@@ -57,8 +57,7 @@ typedef struct {
 //     return NULL;
 // }
 
-static int parser_register_builtins(SymTable* global_scope)
-{
+static int parser_register_builtins(SymTable* global_scope) {
     SymbolData** print_params = malloc(sizeof(SymbolData*));
     SymbolData* print_value = symbol_new("value", S_PARAM, T_ANY);
     print_params[0] = print_value;
@@ -66,7 +65,8 @@ static int parser_register_builtins(SymTable* global_scope)
         .function_params = print_params,
         .params_count = 1,
     };
-    SymbolData* print_builtin = function_symbol_new("print", T_UNIT, print_data);
+    SymbolData* print_builtin =
+        function_symbol_new("print", T_UNIT, print_data);
     st_insert(global_scope, print_builtin);
     return 0;
 }
@@ -97,12 +97,13 @@ static int parser_register_builtins(SymTable* global_scope)
 //     return 0;
 // }
 
-void parser_advance(Parser *parser)
-{
+void parser_advance(Parser* parser) {
     bool first_token = parser->current.type == TOKEN_ANY;
 
-    bool previous_was_layout = parser->current.type == TOKEN_WHITESPACE || parser->current.type == TOKEN_TAB ||
-        parser->current.type == TOKEN_NEWLINE || parser->current.type == TOKEN_INDENTATION;
+    bool previous_was_layout = parser->current.type == TOKEN_WHITESPACE ||
+                               parser->current.type == TOKEN_TAB ||
+                               parser->current.type == TOKEN_NEWLINE ||
+                               parser->current.type == TOKEN_INDENTATION;
 
     if (!previous_was_layout) {
         parser->at_line_start = false;
@@ -116,33 +117,32 @@ void parser_advance(Parser *parser)
         parser->at_line_start = true;
     }
 
-    bool current_is_layout = parser->current.type == TOKEN_WHITESPACE || parser->current.type == TOKEN_TAB ||
-        parser->current.type == TOKEN_NEWLINE || parser->current.type == TOKEN_INDENTATION;
+    bool current_is_layout = parser->current.type == TOKEN_WHITESPACE ||
+                             parser->current.type == TOKEN_TAB ||
+                             parser->current.type == TOKEN_NEWLINE ||
+                             parser->current.type == TOKEN_INDENTATION;
 
-    if (!current_is_layout && parser->current.type != TOKEN_EOF && parser->current.type != TOKEN_ERR) {
+    if (!current_is_layout && parser->current.type != TOKEN_EOF &&
+        parser->current.type != TOKEN_ERR) {
         parser->line_indent = parser->scanner->logical_line_indent;
     }
-
 }
 
-static void parser_init(Parser *parser, struct scanner *scanner, ScopeTable *scopes)
-{
+static void parser_init(Parser* parser, struct scanner* scanner,
+                        ScopeTable* scopes) {
     parser->scanner = scanner;
     parser->scopes = scopes;
     parser->line_indent = 0;
     parser->at_line_start = true;
 
-    parser->current = (struct token) {
-        .value = NULL,
-        .length = 0,
-        .token_capacity = 0,
-        .type = TOKEN_ANY
-    };
+    parser->current = (struct token){
+        .value = NULL, .length = 0, .token_capacity = 0, .type = TOKEN_ANY};
 
     parser_advance(parser);
 }
 
-// int parser_resolve_variable (ScopeTable *scopes, const char *name, ASTSymbolRef *out_ref)
+// int parser_resolve_variable (ScopeTable *scopes, const char *name,
+// ASTSymbolRef *out_ref)
 // {
 //     if (out_ref == NULL) {
 //         return 99;
@@ -193,13 +193,14 @@ static void parser_init(Parser *parser, struct scanner *scanner, ScopeTable *sco
 // Since we are no using builtins any more in the sense of this function
 // we need to match the name for the name of a builtin
 // to not redeclare for example print
-static int parser_get_function_symbol (Parser *parser, const char *name, SymbolData** out_symbol)
-{
-    if (parser == NULL || parser->scopes == NULL || parser->scopes->stack == NULL || name == NULL) {
+static int parser_get_function_symbol(Parser* parser, const char* name,
+                                      SymbolData** out_symbol) {
+    if (parser == NULL || parser->scopes == NULL ||
+        parser->scopes->stack == NULL || name == NULL) {
         internal_error("invalid args");
     }
 
-    SymTable *global_scope = parser->scopes->stack;
+    SymTable* global_scope = parser->scopes->stack;
 
     while (global_scope->parent != NULL) {
         global_scope = global_scope->parent;
@@ -207,11 +208,7 @@ static int parser_get_function_symbol (Parser *parser, const char *name, SymbolD
     SymbolData* symbol = scope_table_is_declared(parser->scopes, name);
 
     if (symbol == NULL || symbol->sym_type != S_FUNC) {
-        SymbolData* new_symbol = symbol_new(
-                (char*)name,
-                S_FUNC,
-                T_INFERRED
-        );
+        SymbolData* new_symbol = symbol_new((char*)name, S_FUNC, T_INFERRED);
 
         if (!st_insert(global_scope, new_symbol)) {
             internal_error("failed to insert symbol");
@@ -229,10 +226,10 @@ static int parser_get_function_symbol (Parser *parser, const char *name, SymbolD
     return 0;
 }
 
-static int parser_expect (Parser *parser, enum token_types expected)
-{
+static int parser_expect(Parser* parser, enum token_types expected) {
     if (parser->current.type != expected) {
-        fprintf(stderr, "\n[PARSER]\nExpected token [%d], got [%d].\n", (int) expected, (int) parser->current.type);
+        fprintf(stderr, "\n[PARSER]\nExpected token [%d], got [%d].\n",
+                (int)expected, (int)parser->current.type);
         exit(2);
     }
 
@@ -240,25 +237,25 @@ static int parser_expect (Parser *parser, enum token_types expected)
     return 0;
 }
 
-static void parser_skip_whitespace (Parser *parser)
-{
-    while (parser->current.type == TOKEN_WHITESPACE || parser->current.type == TOKEN_TAB) {
+static void parser_skip_whitespace(Parser* parser) {
+    while (parser->current.type == TOKEN_WHITESPACE ||
+           parser->current.type == TOKEN_TAB) {
         parser_advance(parser);
     }
 }
 
-static void parser_skip_layout(Parser *parser)
-{
-    while (parser->current.type == TOKEN_WHITESPACE || parser->current.type == TOKEN_TAB ||
-        parser->current.type == TOKEN_NEWLINE || parser->current.type == TOKEN_INDENTATION) {
+static void parser_skip_layout(Parser* parser) {
+    while (parser->current.type == TOKEN_WHITESPACE ||
+           parser->current.type == TOKEN_TAB ||
+           parser->current.type == TOKEN_NEWLINE ||
+           parser->current.type == TOKEN_INDENTATION) {
         parser_advance(parser);
     }
 }
 
 // check for whether identifier name matches expected text
 
-static int parser_expect_identifier (Parser *parser, const char *expected_text)
-{
+static int parser_expect_identifier(Parser* parser, const char* expected_text) {
     if (parser->current.type != TOKEN_ID) {
         fprintf(stderr, "\n[PARSER]\nExpected an identifier.\n");
         exit(2);
@@ -269,8 +266,9 @@ static int parser_expect_identifier (Parser *parser, const char *expected_text)
         exit(99);
     }
 
-    if(strcmp(parser->current.value, expected_text) != 0) {
-        fprintf(stderr, "\n[PARSER]\nExpected identifier [%s], got [%s].\n", expected_text, parser->current.value);
+    if (strcmp(parser->current.value, expected_text) != 0) {
+        fprintf(stderr, "\n[PARSER]\nExpected identifier [%s], got [%s].\n",
+                expected_text, parser->current.value);
         exit(2);
     }
 
@@ -280,8 +278,7 @@ static int parser_expect_identifier (Parser *parser, const char *expected_text)
 
 // prologue parsing
 
-static int parser_parse_prologue_content (Parser *parser)
-{
+static int parser_parse_prologue_content(Parser* parser) {
     int result = parser_expect(parser, TOKEN_IMPORT);
     if (result != 0) {
         exit(result);
@@ -312,10 +309,10 @@ static int parser_parse_prologue_content (Parser *parser)
 
     if (parser->current.type != TOKEN_NEWLINE &&
         parser->current.type != TOKEN_INDENTATION &&
-        parser->current.type != TOKEN_EOF)
-    {
-            fprintf(stderr, "\n[PARSER]\nExpected end of line / file after prologue.\n");
-            exit(2);
+        parser->current.type != TOKEN_EOF) {
+        fprintf(stderr,
+                "\n[PARSER]\nExpected end of line / file after prologue.\n");
+        exit(2);
     }
 
     return 0;
@@ -323,8 +320,7 @@ static int parser_parse_prologue_content (Parser *parser)
 
 // type parsing
 
-static int parser_parse_type (Parser *parser, DataType *out_type)
-{
+static int parser_parse_type(Parser* parser, DataType* out_type) {
     DataType parsed_type;
 
     switch (parser->current.type) {
@@ -352,8 +348,7 @@ static int parser_parse_type (Parser *parser, DataType *out_type)
 
 // optional return type parsing
 
-static int parser_parse_return_type_opt (Parser *parser, ASTFunction *function)
-{
+static int parser_parse_return_type_opt(Parser* parser, ASTFunction* function) {
     function->has_return_type = false;
 
     if (parser->current.type != TOKEN_COLON) {
@@ -380,8 +375,7 @@ static int parser_parse_return_type_opt (Parser *parser, ASTFunction *function)
 
 // identifier work - saving id name
 
-static int parser_take_identifier (Parser *parser, char **out_name)
-{
+static int parser_take_identifier(Parser* parser, char** out_name) {
     *out_name = NULL;
 
     if (parser->current.type != TOKEN_ID) {
@@ -390,12 +384,12 @@ static int parser_take_identifier (Parser *parser, char **out_name)
     }
 
     if (parser->current.value == NULL) {
-        fprintf(stderr,  "\n[PARSER]\nIdentifier contains no text.\n");
+        fprintf(stderr, "\n[PARSER]\nIdentifier contains no text.\n");
         exit(99);
     }
 
-    size_t length = (size_t) strlen(parser->current.value);
-    char *copy = malloc(length + 1);
+    size_t length = (size_t)strlen(parser->current.value);
+    char* copy = malloc(length + 1);
     if (copy == NULL) {
         fprintf(stderr, "\n[PARSER]\nUnable to allocate identifier text.\n");
         exit(99);
@@ -408,8 +402,7 @@ static int parser_take_identifier (Parser *parser, char **out_name)
     return 0;
 }
 
-static int parser_skip_paren_space (Parser *parser, bool *out_had_newline)
-{
+static int parser_skip_paren_space(Parser* parser, bool* out_had_newline) {
     *out_had_newline = false;
 
     while (true) {
@@ -418,14 +411,17 @@ static int parser_skip_paren_space (Parser *parser, bool *out_had_newline)
             case TOKEN_TAB:
             case TOKEN_NEWLINE:
             case TOKEN_INDENTATION:
-                if (parser->current.has_newline || parser->current.type == TOKEN_NEWLINE || parser->current.type == TOKEN_INDENTATION) {
+                if (parser->current.has_newline ||
+                    parser->current.type == TOKEN_NEWLINE ||
+                    parser->current.type == TOKEN_INDENTATION) {
                     *out_had_newline = true;
                 }
                 parser_advance(parser);
                 break;
 
             case TOKEN_ERR:
-                parser_error("Got token error exiting with lexical error: 1", 1);
+                parser_error("Got token error exiting with lexical error: 1",
+                             1);
             default:
                 return 0;
         }
@@ -434,10 +430,10 @@ static int parser_skip_paren_space (Parser *parser, bool *out_had_newline)
 
 // single parameter parsing
 
-static int parser_parse_parameter (Parser *parser, const ASTFunction *function, SymbolData **out_param)
-{
+static int parser_parse_parameter(Parser* parser, const ASTFunction* function,
+                                  SymbolData** out_param) {
     *out_param = NULL;
-    char *name = NULL;
+    char* name = NULL;
     DataType type;
     bool had_newline;
     int result;
@@ -486,8 +482,7 @@ static int parser_parse_parameter (Parser *parser, const ASTFunction *function, 
 
 // whole param list parsing
 
-static int parser_parse_param_list (Parser *parser, ASTFunction *function)
-{
+static int parser_parse_param_list(Parser* parser, ASTFunction* function) {
     bool had_newline;
     int result = parser_skip_paren_space(parser, &had_newline);
 
@@ -508,7 +503,7 @@ static int parser_parse_param_list (Parser *parser, ASTFunction *function)
     size_t capacity = 0;
 
     while (true) {
-        SymbolData *param = NULL;
+        SymbolData* param = NULL;
 
         result = parser_parse_parameter(parser, function, &param);
         if (result != 0) {
@@ -522,17 +517,19 @@ static int parser_parse_param_list (Parser *parser, ASTFunction *function)
                 internal_error("Some memory limit reached");
             }
 
-            size_t new_capacity = capacity == 0
-                ? 8 : capacity > max_capacity / 2
-                    ? max_capacity : capacity * 2;
+            size_t new_capacity = capacity == 0                 ? 8
+                                  : capacity > max_capacity / 2 ? max_capacity
+                                                                : capacity * 2;
 
             if (new_capacity > max_capacity) {
                 new_capacity = max_capacity;
             }
 
-            SymbolData **new_params = realloc(function->params, new_capacity * sizeof *function->params);
+            SymbolData** new_params = realloc(
+                function->params, new_capacity * sizeof *function->params);
             if (new_params == NULL) {
-                fprintf(stderr, "\n[PARSER]\nUnable to allocate memory for params.\n");
+                fprintf(stderr,
+                        "\n[PARSER]\nUnable to allocate memory for params.\n");
                 exit(99);
             }
 
@@ -550,8 +547,7 @@ static int parser_parse_param_list (Parser *parser, ASTFunction *function)
         if (parser->current.type == TOKEN_CLOSE_BRACKET) {
             FunctionSymbolData param_data = {
                 .function_params = function->params,
-                .params_count = function->param_count
-            };
+                .params_count = function->param_count};
             function->symbol->function_data = param_data;
             return 0;
         }
@@ -568,7 +564,8 @@ static int parser_parse_param_list (Parser *parser, ASTFunction *function)
 
         if (parser->current.type == TOKEN_CLOSE_BRACKET) {
             if (!had_newline) {
-                fprintf(stderr, "\n[PARSER]\nTrailing comma requires a newline.\n");
+                fprintf(stderr,
+                        "\n[PARSER]\nTrailing comma requires a newline.\n");
                 exit(2);
             }
 
@@ -579,8 +576,8 @@ static int parser_parse_param_list (Parser *parser, ASTFunction *function)
 
 // function header parsing
 
-static int parser_parse_function_header (Parser *parser, ASTFunction *out_function)
-{
+static int parser_parse_function_header(Parser* parser,
+                                        ASTFunction* out_function) {
     ASTFunction function;
     ast_function_init(&function);
 
@@ -591,7 +588,7 @@ static int parser_parse_function_header (Parser *parser, ASTFunction *out_functi
 
     parser_skip_whitespace(parser);
 
-    char *name = NULL;
+    char* name = NULL;
 
     result = parser_take_identifier(parser, &name);
     if (result != 0) {
@@ -638,8 +635,7 @@ static int parser_parse_function_header (Parser *parser, ASTFunction *out_functi
     return 0;
 }
 
-static int parser_parse_main_annotation_opt (Parser *parser, bool *out_is_main)
-{
+static int parser_parse_main_annotation_opt(Parser* parser, bool* out_is_main) {
     *out_is_main = false;
 
     if (parser->current.type != TOKEN_AT) {
@@ -657,11 +653,14 @@ static int parser_parse_main_annotation_opt (Parser *parser, bool *out_is_main)
 
     parser_skip_whitespace(parser);
 
-    if (parser->current.type == TOKEN_NEWLINE || parser->current.type == TOKEN_INDENTATION) {
+    if (parser->current.type == TOKEN_NEWLINE ||
+        parser->current.type == TOKEN_INDENTATION) {
         parser_skip_layout(parser);
 
-        if (parser->current.type != TOKEN_DEF || !parser->at_line_start || parser->line_indent != 0) {
-            fprintf(stderr, "\n[PARSER]\nExpected a top-level function after @main.\n");
+        if (parser->current.type != TOKEN_DEF || !parser->at_line_start ||
+            parser->line_indent != 0) {
+            fprintf(stderr,
+                    "\n[PARSER]\nExpected a top-level function after @main.\n");
             exit(2);
         }
     }
@@ -669,8 +668,8 @@ static int parser_parse_main_annotation_opt (Parser *parser, bool *out_is_main)
     return 0;
 }
 
-static int parser_parse_call (Parser *parser, SymbolData* function, ASTCall **out_call)
-{
+static int parser_parse_call(Parser* parser, SymbolData* function,
+                             ASTCall** out_call) {
     *out_call = NULL;
 
     int result = parser_expect(parser, TOKEN_OPEN_BRACKET);
@@ -678,7 +677,7 @@ static int parser_parse_call (Parser *parser, SymbolData* function, ASTCall **ou
         exit(result);
     }
 
-    ASTCall *call = ast_call_create(function, false);
+    ASTCall* call = ast_call_create(function, false);
     if (call == NULL) {
         internal_error("Failed to allocate memory for AST node");
     }
@@ -697,7 +696,7 @@ static int parser_parse_call (Parser *parser, SymbolData* function, ASTCall **ou
     }
 
     while (true) {
-        ASTExpression *argument = NULL;
+        ASTExpression* argument = NULL;
 
         result = expression_parse_term(parser, &argument);
         if (result != 0) {
@@ -732,7 +731,8 @@ static int parser_parse_call (Parser *parser, SymbolData* function, ASTCall **ou
 
         if (parser->current.type == TOKEN_CLOSE_BRACKET) {
             if (!had_newline) {
-                fprintf(stderr, "\n[PARSER]\nTrailing comma requires a newline.\n");
+                fprintf(stderr,
+                        "\n[PARSER]\nTrailing comma requires a newline.\n");
                 exit(2);
             }
 
@@ -743,8 +743,8 @@ static int parser_parse_call (Parser *parser, SymbolData* function, ASTCall **ou
     }
 }
 
-static int parser_parse_value_after_id (Parser *parser, const char *name, ASTValue **out_value)
-{
+static int parser_parse_value_after_id(Parser* parser, const char* name,
+                                       ASTValue** out_value) {
     *out_value = NULL;
 
     parser_skip_whitespace(parser);
@@ -757,14 +757,14 @@ static int parser_parse_value_after_id (Parser *parser, const char *name, ASTVal
             exit(result);
         }
 
-        ASTCall *call = NULL;
+        ASTCall* call = NULL;
 
         result = parser_parse_call(parser, function_symbol, &call);
         if (result != 0) {
             exit(result);
         }
 
-        ASTValue *value = ast_value_create_call(call);
+        ASTValue* value = ast_value_create_call(call);
         if (value == NULL) {
             internal_error("Failed to allocate memory for AST node");
         }
@@ -779,18 +779,18 @@ static int parser_parse_value_after_id (Parser *parser, const char *name, ASTVal
         exit(3);
     }
 
-    ASTExpression *first = ast_expression_create_id(symbol);
+    ASTExpression* first = ast_expression_create_id(symbol);
     if (first == NULL) {
         internal_error("Failed to allocate memory for AST node");
     }
 
-    ASTExpression *expression = NULL;
+    ASTExpression* expression = NULL;
     int result = expression_parse_from_first(parser, first, &expression);
     if (result != 0) {
         parser_error("Failed to parse expression", result);
     }
 
-    ASTValue *value = ast_value_create_expression(expression);
+    ASTValue* value = ast_value_create_expression(expression);
     if (value == NULL) {
         internal_error("Failed to allocate memory for AST node");
     }
@@ -799,13 +799,12 @@ static int parser_parse_value_after_id (Parser *parser, const char *name, ASTVal
     return 0;
 }
 
-static int parser_parse_value (Parser *parser, ASTValue **out_value)
-{
+static int parser_parse_value(Parser* parser, ASTValue** out_value) {
     *out_value = NULL;
     parser_skip_whitespace(parser);
 
     if (parser->current.type == TOKEN_ID) {
-        char *name = NULL;
+        char* name = NULL;
 
         int result = parser_take_identifier(parser, &name);
         if (result != 0) {
@@ -816,14 +815,14 @@ static int parser_parse_value (Parser *parser, ASTValue **out_value)
         return result;
     }
 
-    ASTExpression *expression = NULL;
+    ASTExpression* expression = NULL;
 
     int result = expression_parse(parser, &expression);
     if (result != 0) {
         parser_error("Failed to parse expression", result);
     }
 
-    ASTValue *value = ast_value_create_expression(expression);
+    ASTValue* value = ast_value_create_expression(expression);
     if (value == NULL) {
         internal_error("Failed to allocate memory for AST node");
     }
@@ -832,22 +831,23 @@ static int parser_parse_value (Parser *parser, ASTValue **out_value)
     return 0;
 }
 
-static int parser_parse_variable_def (Parser *parser, ASTStatement **out_statement)
-{
+static int parser_parse_variable_def(Parser* parser,
+                                     ASTStatement** out_statement) {
     *out_statement = NULL;
 
     SymbolType kind = parser->current.type == TOKEN_VAR ? S_VAR : S_VAL;
     parser_advance(parser);
     parser_skip_whitespace(parser);
 
-    char *name = NULL;
+    char* name = NULL;
 
     int result = parser_take_identifier(parser, &name);
     if (result != 0) {
         exit(result);
     }
 
-    SymbolData* redeclaration = scope_table_is_declared_in_current_scope(parser->scopes, name);
+    SymbolData* redeclaration =
+        scope_table_is_declared_in_current_scope(parser->scopes, name);
     if (redeclaration != NULL) {
         fprintf(stderr, "Redeclaration of symbol %s\n", name);
         exit(3);
@@ -873,14 +873,14 @@ static int parser_parse_variable_def (Parser *parser, ASTStatement **out_stateme
         exit(result);
     }
 
-    ASTValue *initializer = NULL;
+    ASTValue* initializer = NULL;
 
     result = parser_parse_value(parser, &initializer);
     if (result != 0) {
         exit(result);
     }
 
-    ASTStatement *statement = ast_stmt_create(AST_STMT_VARIABLE_DEF);
+    ASTStatement* statement = ast_stmt_create(AST_STMT_VARIABLE_DEF);
     if (statement == NULL) {
         internal_error("Failed to allocate AST node");
     }
@@ -892,7 +892,8 @@ static int parser_parse_variable_def (Parser *parser, ASTStatement **out_stateme
 
     result = scope_table_declare(parser->scopes, symbol);
     if (result != 0) {
-        fprintf(stderr, "Redefintion of symbol when it shouldnt be even possible\n");
+        fprintf(stderr,
+                "Redefintion of symbol when it shouldnt be even possible\n");
         return 99;
     }
 
@@ -904,16 +905,17 @@ static int parser_parse_variable_def (Parser *parser, ASTStatement **out_stateme
     return 0;
 }
 
-static bool parser_at_stmt_end (const Parser *parser)
-{
-    return parser->current.type == TOKEN_NEWLINE || parser->current.type == TOKEN_INDENTATION ||
-        parser->current.type == TOKEN_SEMICOLON || parser->current.type == TOKEN_EOF;
+static bool parser_at_stmt_end(const Parser* parser) {
+    return parser->current.type == TOKEN_NEWLINE ||
+           parser->current.type == TOKEN_INDENTATION ||
+           parser->current.type == TOKEN_SEMICOLON ||
+           parser->current.type == TOKEN_EOF;
 }
 
-static int parser_parse_block(Parser *parser, size_t header_indent, bool create_scope, ASTBlock **out_block);
+static int parser_parse_block(Parser* parser, size_t header_indent,
+                              bool create_scope, ASTBlock** out_block);
 
-static int parser_parse_while (Parser *parser, ASTStatement **out_statement)
-{
+static int parser_parse_while(Parser* parser, ASTStatement** out_statement) {
     *out_statement = NULL;
     size_t header_indent = parser->line_indent;
 
@@ -924,7 +926,7 @@ static int parser_parse_while (Parser *parser, ASTStatement **out_statement)
 
     parser_skip_whitespace(parser);
 
-    ASTStatement *statement = ast_stmt_create(AST_STMT_WHILE);
+    ASTStatement* statement = ast_stmt_create(AST_STMT_WHILE);
     if (statement == NULL) {
         internal_error("Failed to allocate memory for AST node");
     }
@@ -941,7 +943,8 @@ static int parser_parse_while (Parser *parser, ASTStatement **out_statement)
 
     parser_skip_whitespace(parser);
 
-    result = parser_parse_block(parser, header_indent, true, &statement->data.while_stmt.body);
+    result = parser_parse_block(parser, header_indent, true,
+                                &statement->data.while_stmt.body);
     if (result != 0) {
         parser_error("Failed to parse block", result);
     }
@@ -950,8 +953,7 @@ static int parser_parse_while (Parser *parser, ASTStatement **out_statement)
     return 0;
 }
 
-static int parser_parse_if (Parser *parser, ASTStatement **out_statement)
-{
+static int parser_parse_if(Parser* parser, ASTStatement** out_statement) {
     *out_statement = NULL;
     size_t header_indent = parser->line_indent;
 
@@ -962,7 +964,7 @@ static int parser_parse_if (Parser *parser, ASTStatement **out_statement)
 
     parser_skip_whitespace(parser);
 
-    ASTStatement *statement = ast_stmt_create(AST_STMT_IF);
+    ASTStatement* statement = ast_stmt_create(AST_STMT_IF);
     if (statement == NULL) {
         internal_error("Failed to allocate memory for AST node");
     }
@@ -979,16 +981,17 @@ static int parser_parse_if (Parser *parser, ASTStatement **out_statement)
 
     parser_skip_whitespace(parser);
 
-    result = parser_parse_block(parser, header_indent, true, &statement->data.if_stmt.then_branch);
+    result = parser_parse_block(parser, header_indent, true,
+                                &statement->data.if_stmt.then_branch);
     if (result != 0) {
         parser_error("Failed to parse block", result);
     }
 
-    if (parser->current.type != TOKEN_ELSE ||
-        !parser->at_line_start             ||
-        parser->line_indent != header_indent)
-    {
-        fprintf(stderr, "\n[PARSER]\nExpected else indent to be aligned with matching if.\n");
+    if (parser->current.type != TOKEN_ELSE || !parser->at_line_start ||
+        parser->line_indent != header_indent) {
+        fprintf(stderr,
+                "\n[PARSER]\nExpected else indent to be aligned with matching "
+                "if.\n");
         exit(2);
     }
 
@@ -999,7 +1002,8 @@ static int parser_parse_if (Parser *parser, ASTStatement **out_statement)
 
     parser_skip_whitespace(parser);
 
-    result = parser_parse_block(parser, header_indent, true, &statement->data.if_stmt.else_branch);
+    result = parser_parse_block(parser, header_indent, true,
+                                &statement->data.if_stmt.else_branch);
     if (result != 0) {
         parser_error("Failed to parse block", result);
     }
@@ -1008,9 +1012,7 @@ static int parser_parse_if (Parser *parser, ASTStatement **out_statement)
     return 0;
 }
 
-
-static int parser_parse_stmt (Parser *parser, ASTStatement **out_statement)
-{
+static int parser_parse_stmt(Parser* parser, ASTStatement** out_statement) {
     *out_statement = NULL;
     parser_skip_whitespace(parser);
 
@@ -1026,7 +1028,8 @@ static int parser_parse_stmt (Parser *parser, ASTStatement **out_statement)
         return parser_parse_while(parser, out_statement);
     }
 
-    if (parser->current.type == TOKEN_VAL || parser->current.type == TOKEN_VAR) {
+    if (parser->current.type == TOKEN_VAL ||
+        parser->current.type == TOKEN_VAR) {
         return parser_parse_variable_def(parser, out_statement);
     }
 
@@ -1034,13 +1037,14 @@ static int parser_parse_stmt (Parser *parser, ASTStatement **out_statement)
         parser_advance(parser);
         parser_skip_whitespace(parser);
 
-        ASTStatement *statement = ast_stmt_create(AST_STMT_RETURN);
+        ASTStatement* statement = ast_stmt_create(AST_STMT_RETURN);
         if (statement == NULL) {
             internal_error("Failed to allocate memory for AST node");
         }
 
         if (!parser_at_stmt_end(parser)) {
-            int result = parser_parse_value(parser, &statement->data.return_stmt.value);
+            int result =
+                parser_parse_value(parser, &statement->data.return_stmt.value);
             if (result != 0) {
                 exit(result);
             }
@@ -1050,11 +1054,11 @@ static int parser_parse_stmt (Parser *parser, ASTStatement **out_statement)
         return 0;
     }
 
-    ASTValue *value = NULL;
+    ASTValue* value = NULL;
     int result;
 
     if (parser->current.type == TOKEN_ID) {
-        char *name = NULL;
+        char* name = NULL;
 
         result = parser_take_identifier(parser, &name);
         if (result != 0) {
@@ -1064,14 +1068,14 @@ static int parser_parse_stmt (Parser *parser, ASTStatement **out_statement)
         parser_skip_whitespace(parser);
 
         if (parser->current.type == TOKEN_ASSIGN) {
-            SymbolData *symbol = scope_table_is_declared(parser->scopes, name);
+            SymbolData* symbol = scope_table_is_declared(parser->scopes, name);
             if (symbol == NULL) {
-                fprintf(stderr, "Use of undeclared identifier: %s\n", __func__);
+                fprintf(stderr, "Use of undeclared identifier: %s\n", name);
                 exit(3);
             }
 
             if (symbol->sym_type != S_VAR) {
-                fprintf(stderr, "Use of non variable identifier: %s\n", __func__);
+                fprintf(stderr, "Attempt to reassign a constant: %s\n", name);
                 exit(7);
             }
 
@@ -1082,7 +1086,7 @@ static int parser_parse_stmt (Parser *parser, ASTStatement **out_statement)
                 exit(result);
             }
 
-            ASTStatement *statement = ast_stmt_create(AST_STMT_ASSIGNMENT);
+            ASTStatement* statement = ast_stmt_create(AST_STMT_ASSIGNMENT);
             if (statement == NULL) {
                 internal_error("Failed to allocate AST noded");
             }
@@ -1102,7 +1106,7 @@ static int parser_parse_stmt (Parser *parser, ASTStatement **out_statement)
         exit(result);
     }
 
-    ASTStatement *statement = ast_stmt_create(AST_STMT_VALUE);
+    ASTStatement* statement = ast_stmt_create(AST_STMT_VALUE);
     if (statement == NULL) {
         internal_error("Failed to allocate memory for AST node");
     }
@@ -1112,25 +1116,24 @@ static int parser_parse_stmt (Parser *parser, ASTStatement **out_statement)
     return 0;
 }
 
-static int parser_parse_block (Parser *parser, size_t header_indent, bool create_scope, ASTBlock **out_block)
-{
+static int parser_parse_block(Parser* parser, size_t header_indent,
+                              bool create_scope, ASTBlock** out_block) {
     *out_block = NULL;
 
-    if (parser->current.type != TOKEN_NEWLINE && parser->current.type != TOKEN_INDENTATION) {
+    if (parser->current.type != TOKEN_NEWLINE &&
+        parser->current.type != TOKEN_INDENTATION) {
         parser_error("Expected block to be correctly indented", 2);
     }
 
     parser_skip_layout(parser);
 
-    if (parser->current.type == TOKEN_EOF ||
-        !parser->at_line_start            ||
-        parser->line_indent <= header_indent)
-    {
+    if (parser->current.type == TOKEN_EOF || !parser->at_line_start ||
+        parser->line_indent <= header_indent) {
         exit(2);
     }
 
     size_t block_indent = parser->line_indent;
-    ASTBlock *block = ast_block_create();
+    ASTBlock* block = ast_block_create();
     if (block == NULL) {
         internal_error("Failed to allocate memory for AST node");
     }
@@ -1149,7 +1152,7 @@ static int parser_parse_block (Parser *parser, size_t header_indent, bool create
     int result = 0;
 
     while (true) {
-        ASTStatement *statement = NULL;
+        ASTStatement* statement = NULL;
 
         result = parser_parse_stmt(parser, &statement);
         if (result != 0) {
@@ -1165,13 +1168,17 @@ static int parser_parse_block (Parser *parser, size_t header_indent, bool create
 
         if (parser->current.type == TOKEN_SEMICOLON) {
             if (parser->at_line_start) {
-                parser_error("Expression ending with ';' must continue on the same line", 2);
+                parser_error(
+                    "Expression ending with ';' must continue on the same line",
+                    2);
             }
             parser_advance(parser);
             parser_skip_whitespace(parser);
 
             if (parser_at_stmt_end(parser) || parser->at_line_start) {
-                parser_error("Expression ending with ';' must continue on the same line", 2);
+                parser_error(
+                    "Expression ending with ';' must continue on the same line",
+                    2);
             }
 
             continue;
@@ -1186,7 +1193,8 @@ static int parser_parse_block (Parser *parser, size_t header_indent, bool create
                                  parser->at_line_start;
 
         if (!has_line_boundary) {
-            parser_error("Expression ending with ';' must continue on the same line", 2);
+            parser_error(
+                "Expression ending with ';' must continue on the same line", 2);
         }
 
         parser_skip_layout(parser);
@@ -1211,10 +1219,9 @@ static int parser_parse_block (Parser *parser, size_t header_indent, bool create
     return 0;
 }
 
-static int parser_parse_oneline_body(Parser *parser, ASTValue **out_value)
-{
+static int parser_parse_oneline_body(Parser* parser, ASTValue** out_value) {
     *out_value = NULL;
-    ASTValue *value = NULL;
+    ASTValue* value = NULL;
 
     int result = parser_parse_value(parser, &value);
     if (result != 0) {
@@ -1225,9 +1232,9 @@ static int parser_parse_oneline_body(Parser *parser, ASTValue **out_value)
 
     if (parser->current.type != TOKEN_NEWLINE &&
         parser->current.type != TOKEN_INDENTATION &&
-        parser->current.type != TOKEN_EOF)
-    {
-        fprintf(stderr, "\n[PARSER]\nExpected end of line after function body.\n");
+        parser->current.type != TOKEN_EOF) {
+        fprintf(stderr,
+                "\n[PARSER]\nExpected end of line after function body.\n");
         exit(2);
     }
 
@@ -1235,19 +1242,69 @@ static int parser_parse_oneline_body(Parser *parser, ASTValue **out_value)
     return 0;
 }
 
-static int parser_parse_body (Parser *parser, size_t header_indent, ASTBody **out_body)
-{
+static ASTStatement* get_block_last_statement(ASTBlock* block) {
+    return block->statements[block->stmt_count - 1];
+}
+
+static void append_unit_return(ASTBlock* block) {
+    ASTExpression* unit = ast_expression_create_unit();
+    if (unit == NULL) {
+        internal_error("Failed to allocate memory for AST node");
+    }
+    ASTValue* unit_value = ast_value_create_expression(unit);
+    if (unit_value == NULL) {
+        internal_error("Failed to allocate memory for AST node");
+    }
+    ASTStatement* unit_statement = ast_stmt_create(AST_STMT_RETURN);
+    if (unit_statement == NULL) {
+        internal_error("Failed to allocate compiler memory");
+    }
+    unit_statement->data.return_stmt.value = unit_value;
+    if (ast_block_append_stmt(block, unit_statement) != 0) {
+        internal_error("Failed to allocate compiler memory");
+    }
+}
+
+/**
+ * NOTE (Filip Nyahay, 22-11-2026):
+ * Solution to language spec. 2.3 return type and return value point 2
+ * When block ends with variable definition, assignment or a loop
+ * the function then returns Unit
+ *
+ * In these cases I artificially add a `return ()` into the body
+ * thus making it return Unit.
+ *
+ * This benefits semantic analysis and code generation
+ * since they dont have to think about this rule at all
+ */
+static void insert_unit_return_after_non_returning_statements(ASTBlock* block) {
+    ASTStatement* last = get_block_last_statement(block);
+    switch (last->kind) {
+        case AST_STMT_VARIABLE_DEF:
+        case AST_STMT_ASSIGNMENT:
+        case AST_STMT_WHILE:
+            append_unit_return(block);
+            break;
+        default:
+            break;
+    }
+}
+
+static int parser_parse_body(Parser* parser, size_t header_indent,
+                             ASTBody** out_body) {
     *out_body = NULL;
 
-    if (parser->current.type == TOKEN_NEWLINE || parser->current.type == TOKEN_INDENTATION) {
-        ASTBlock *block = NULL;
+    if (parser->current.type == TOKEN_NEWLINE ||
+        parser->current.type == TOKEN_INDENTATION) {
+        ASTBlock* block = NULL;
 
         int result = parser_parse_block(parser, header_indent, false, &block);
         if (result != 0) {
             exit(result);
         }
+        insert_unit_return_after_non_returning_statements(block);
 
-        ASTBody *body = ast_body_create_block(block);
+        ASTBody* body = ast_body_create_block(block);
         if (body == NULL) {
             internal_error("Failed to allocate memory for AST node");
         }
@@ -1255,14 +1312,14 @@ static int parser_parse_body (Parser *parser, size_t header_indent, ASTBody **ou
         return 0;
     }
 
-    ASTValue *value = NULL;
+    ASTValue* value = NULL;
 
     int result = parser_parse_oneline_body(parser, &value);
     if (result != 0) {
         exit(result);
     }
 
-    ASTBody *body = ast_body_create_value(value);
+    ASTBody* body = ast_body_create_value(value);
     if (body == NULL) {
         internal_error("Failed to allocate memory for AST node");
     }
@@ -1271,8 +1328,7 @@ static int parser_parse_body (Parser *parser, size_t header_indent, ASTBody **ou
     return 0;
 }
 
-int parser_parse_function (Parser *parser, ASTFunction *out_function)
-{
+int parser_parse_function(Parser* parser, ASTFunction* out_function) {
     if (parser == NULL || out_function == NULL || parser->scopes == NULL ||
         parser->scopes->stack == NULL) {
         internal_error("Invalid params");
@@ -1291,7 +1347,7 @@ int parser_parse_function (Parser *parser, ASTFunction *out_function)
 
     size_t header_indent = parser->line_indent;
 
-    SymTable *function_scope = scope_table_enter_scope(parser->scopes);
+    SymTable* function_scope = scope_table_enter_scope(parser->scopes);
     if (function_scope == NULL) {
         internal_error("Failed to allocate memory for symtable");
     }
@@ -1316,21 +1372,19 @@ int parser_parse_function (Parser *parser, ASTFunction *out_function)
     return 0;
 }
 
-int parser_function(struct scanner *scanner, struct ast_program **ast_out)
-{
+int parser_function(struct scanner* scanner, struct ast_program** ast_out) {
     if (ast_out == NULL || scanner == NULL) {
         internal_error("Invalid arguments");
     }
 
     *ast_out = NULL;
 
-
     ScopeTable scopes = scope_table_create();
     if (scopes.stack == NULL) {
         internal_error("Failed to allocate memory for symtable");
     }
 
-    ASTProgram *program = ast_program_create();
+    ASTProgram* program = ast_program_create();
     if (program == NULL) {
         internal_error("Failed to allocate memory for AST node");
     }
@@ -1366,7 +1420,8 @@ int parser_function(struct scanner *scanner, struct ast_program **ast_out)
             parser_error("Scanner error", 1);
         }
 
-        if (parser.current.type != TOKEN_DEF && parser.current.type != TOKEN_AT) {
+        if (parser.current.type != TOKEN_DEF &&
+            parser.current.type != TOKEN_AT) {
             fprintf(stderr, "\n[PARSER]\nExpected a function definition.\n");
             exit(2);
         }
@@ -1388,4 +1443,3 @@ int parser_function(struct scanner *scanner, struct ast_program **ast_out)
     *ast_out = program;
     return 0;
 }
-
