@@ -25,6 +25,10 @@ const char* get_main_function_name(ASTProgram* ast) {
     return NULL;
 }
 
+// I'm really sorry but the previous comment also reformatted
+// some code using clang format, since its mandatory
+// but i forgot to add it into the commit message
+
 int main(int argc, char** argv) {
     struct scanner lexer = {0};
     init_scanner(&lexer, stdin);
