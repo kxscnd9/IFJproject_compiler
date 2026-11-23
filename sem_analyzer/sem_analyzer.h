@@ -10,14 +10,15 @@
 
 #include "../parser/ast/ast.h"
 
-
-int semantic_analyze(ASTProgram *program);
-int analyze_statement(const ASTStatement *stmt);
-int analyze_value(const ASTValue *value, DataType *out_type);
-int analyze_body(const ASTBody *body);
-int analyze_block(const ASTBlock *block);
-static int analyze_expression_type(const ASTExpression *expr, DataType *out_type);
+int semantic_analyze(ASTProgram* program);
+int analyze_statement(const ASTStatement* stmt);
+int analyze_value(const ASTValue* value, DataType* out_type);
+int analyze_body(const ASTBody* body);
+int analyze_block(const ASTBlock* block);
+static int analyze_expression_type(const ASTExpression* expr,
+                                   DataType* out_type);
 static bool types_compatible(DataType expected, DataType actual);
-static int analyze_expression_type(const ASTExpression *expr, DataType *out_type);
+static int analyze_expression_type(const ASTExpression* expr,
+                                   DataType* out_type);
 
 #endif
