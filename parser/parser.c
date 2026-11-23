@@ -851,7 +851,7 @@ static int parser_parse_variable_def(Parser* parser,
         scope_table_is_declared_in_current_scope(parser->scopes, name);
     if (redeclaration != NULL) {
         fprintf(stderr, "Redeclaration of symbol %s\n", name);
-        exit(3);
+        exit(4);
     }
 
     parser_skip_whitespace(parser);
@@ -1458,7 +1458,7 @@ int parser_parse_function(Parser* parser, ASTFunction* out_function) {
         parser_error("Failed to parser function body", result);
     }
 
-    if (!function.is_main) {
+    if (!function.is_main && function.body->kind == AST_BODY_BLOCK) {
         insert_unit_return_after_non_returning_statements(
             function.body->data.block);
     }
@@ -1536,8 +1536,16 @@ int parser_function(struct scanner* scanner, struct ast_program** ast_out) {
         }
 
         result = ast_program_append_function(program, &function);
-        if (result != 0) {
-            internal_error("Failed to allocate memory for AST node");
+        switch (result) {
+            case 0:
+                break;
+            case 4:
+                parser_error("Overloading is not supported", 4);
+            case 99:
+                internal_error(
+                    "Internal compiler error while appending a function");
+            default:
+                internal_error("Huh? How did you get here");
         }
     }
 
