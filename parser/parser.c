@@ -8,6 +8,7 @@
 
 #include "parser.h"
 
+#include <assert.h>
 #include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -1242,54 +1243,6 @@ static int parser_parse_oneline_body(Parser* parser, ASTValue** out_value) {
     return 0;
 }
 
-static ASTStatement* get_block_last_statement(ASTBlock* block) {
-    return block->statements[block->stmt_count - 1];
-}
-
-static void append_unit_return(ASTBlock* block) {
-    ASTExpression* unit = ast_expression_create_unit();
-    if (unit == NULL) {
-        internal_error("Failed to allocate memory for AST node");
-    }
-    ASTValue* unit_value = ast_value_create_expression(unit);
-    if (unit_value == NULL) {
-        internal_error("Failed to allocate memory for AST node");
-    }
-    ASTStatement* unit_statement = ast_stmt_create(AST_STMT_RETURN);
-    if (unit_statement == NULL) {
-        internal_error("Failed to allocate compiler memory");
-    }
-    unit_statement->data.return_stmt.value = unit_value;
-    if (ast_block_append_stmt(block, unit_statement) != 0) {
-        internal_error("Failed to allocate compiler memory");
-    }
-}
-
-/**
- * NOTE (Filip Nyahay, 22-11-2026):
- * Solution to language spec. 2.3 return type and return value point 2
- * When block ends with variable definition, assignment or a loop
- * the function then returns Unit
- *
- * In these cases I artificially add a `return ()` into the body
- * thus making it return Unit.
- *
- * This benefits semantic analysis and code generation
- * since they dont have to think about this rule at all
- */
-static void insert_unit_return_after_non_returning_statements(ASTBlock* block) {
-    ASTStatement* last = get_block_last_statement(block);
-    switch (last->kind) {
-        case AST_STMT_VARIABLE_DEF:
-        case AST_STMT_ASSIGNMENT:
-        case AST_STMT_WHILE:
-            append_unit_return(block);
-            break;
-        default:
-            break;
-    }
-}
-
 static int parser_parse_body(Parser* parser, size_t header_indent,
                              ASTBody** out_body) {
     *out_body = NULL;
@@ -1302,7 +1255,6 @@ static int parser_parse_body(Parser* parser, size_t header_indent,
         if (result != 0) {
             exit(result);
         }
-        insert_unit_return_after_non_returning_statements(block);
 
         ASTBody* body = ast_body_create_block(block);
         if (body == NULL) {
@@ -1326,6 +1278,144 @@ static int parser_parse_body(Parser* parser, size_t header_indent,
 
     *out_body = body;
     return 0;
+}
+
+static ASTStatement* unit_return_statement_create() {
+    ASTStatement* unit_statement = ast_stmt_create(AST_STMT_RETURN);
+    if (unit_statement == NULL) {
+        return NULL;
+    }
+    unit_statement->data.return_stmt.value = NULL;
+    return unit_statement;
+}
+
+static ASTStatement* get_block_last_statement(ASTBlock* block) {
+    return block->statements[block->stmt_count - 1];
+}
+
+static void append_unit_return(ASTBlock* block) {
+    ASTStatement* unit_statement = unit_return_statement_create();
+    if (unit_statement == NULL) {
+        internal_error("Failed to allocate memory for AST node");
+    }
+    if (ast_block_append_stmt(block, unit_statement) != 0) {
+        internal_error("Failed to allocate compiler memory");
+    }
+}
+
+/**
+ * NOTE (Filip Nyahay, 22-11-2026):
+ * Solution to language spec. 2.3 return type and return value point 2.
+ *
+ * When block ends with variable definition, assignment or a loop
+ * the function then returns Unit.
+ *
+ * In these cases I artificially add a `return ()` into the body
+ * thus making it return Unit.
+ *
+ * This benefits semantic analysis and code generation
+ * since they dont have to think about this rule at all.
+ */
+static void insert_unit_return_after_non_returning_statements(ASTBlock* block) {
+    ASTStatement* last = get_block_last_statement(block);
+    switch (last->kind) {
+        case AST_STMT_VARIABLE_DEF:
+        case AST_STMT_ASSIGNMENT:
+        case AST_STMT_WHILE:
+            append_unit_return(block);
+            break;
+        default:
+            break;
+    }
+}
+
+static int insert_into_statements(ASTBlock* block, ASTStatement* stmt,
+                                  size_t i) {
+    assert(i <= block->stmt_count);
+
+    if (block->stmt_count >= block->stmt_capacity) {
+        size_t new_cap = block->stmt_capacity + 1;
+        ASTStatement** tmp =
+            realloc(block->statements, new_cap * sizeof(ASTStatement*));
+        if (tmp == NULL) {
+            return 1;
+        }
+        block->stmt_capacity = new_cap;
+        block->statements = tmp;
+    }
+
+    memmove(&block->statements[i + 1], &block->statements[i],
+            (block->stmt_count - i) * sizeof(ASTStatement*));
+
+    block->statements[i] = stmt;
+    block->stmt_count++;
+
+    return 0;
+}
+
+static void make_return_into_expression_and_add_unit_return(ASTBlock* block,
+                                                            size_t ret_idx) {
+    ASTValue* return_value = block->statements[ret_idx]->data.return_stmt.value;
+    block->statements[ret_idx]->kind = AST_STMT_VALUE;
+    block->statements[ret_idx]->data.value_stmt.value = return_value;
+
+    ASTStatement* unit_return = unit_return_statement_create();
+    if (unit_return == NULL) {
+        internal_error("Failed to allocate memory for AST node");
+    }
+
+    if (insert_into_statements(block, unit_return, ret_idx + 1) == 1) {
+        internal_error("Failed to allocate memory for AST node");
+    }
+}
+
+/**
+ * NOTE (Filip Nyahay, 23-11-2026):
+ * Solution to language spec. 2.3 return type and return value point 4.
+ *
+ * If function has explicit return type Unit, results of all return
+ * statements are computed but thrown away, and unit is returned.
+ *
+ * In these cases, the return statement is changed into an expression statement
+ * and `return ()` is inserted after it. All code after a return statement
+ * should be dead, but the spec. says that these rules must be upheld
+ * even for dead code. That's why the return is inserted,
+ * instead of simply appending or changing the statement after previous return.
+ */
+static void change_return_statements(ASTBlock* function_body) {
+    size_t i = 0;
+    while (i < function_body->stmt_count) {
+        switch (function_body->statements[i]->kind) {
+            case AST_STMT_VARIABLE_DEF:
+            case AST_STMT_ASSIGNMENT:
+            case AST_STMT_VALUE:
+                i++;
+                break;
+
+            case AST_STMT_RETURN:
+                if (function_body->statements[i]->data.return_stmt.value !=
+                    NULL) {
+                    make_return_into_expression_and_add_unit_return(
+                        function_body, i);
+                    i += 2;
+                }
+                break;
+
+            case AST_STMT_IF:
+                change_return_statements(
+                    function_body->statements[i]->data.if_stmt.then_branch);
+                change_return_statements(
+                    function_body->statements[i]->data.if_stmt.else_branch);
+                i++;
+                break;
+
+            case AST_STMT_WHILE:
+                change_return_statements(
+                    function_body->statements[i]->data.while_stmt.body);
+                i++;
+                break;
+        }
+    }
 }
 
 int parser_parse_function(Parser* parser, ASTFunction* out_function) {
@@ -1366,6 +1456,17 @@ int parser_parse_function(Parser* parser, ASTFunction* out_function) {
     result = parser_parse_body(parser, header_indent, &function.body);
     if (result != 0) {
         parser_error("Failed to parser function body", result);
+    }
+
+    if (!function.is_main) {
+        insert_unit_return_after_non_returning_statements(
+            function.body->data.block);
+    }
+
+    // Solution to language spec. 2.3 return type and return value point 4.
+    if (function.symbol->data_type == T_UNIT &&
+        function.body->kind == AST_BODY_BLOCK) {
+        change_return_statements(function.body->data.block);
     }
 
     *out_function = function;
