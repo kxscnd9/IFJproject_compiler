@@ -9,8 +9,8 @@
 
 #include <stdint.h>
 
-#include "../symtable/symtable.h"
 #include "../parser/ast/ast.h"
+#include "../symtable/symtable.h"
 #include "tac.h"
 
 typedef struct InstructionArray {
@@ -43,4 +43,4 @@ typedef struct IR {
 IR ir_new(SymbolData* function_symbol, IR_Context* ctx);
 void ast_function_to_ir(ASTFunction* ast_function, IR* ir);
 
-#endif//IR_H__
+#endif  // IR_H__
