@@ -2,6 +2,7 @@
  * @file    sem_analyzer.c
  * @author  Kristian Duzek <xduzekk00>
  * @date    Created : 15.11.2026
+ * 			Last modified : 23.11.2026
  * @brief   Implementation of the semantic analyzer
  */
 
@@ -543,24 +544,6 @@ static int analyze_expression_type(const ASTExpression* expr,
     }
 }
 
-static int check_main_annotated_count(ASTProgram* program) {
-    int count = 0;
-    for (size_t i = 0; i < program->function_count; i++) {
-        if (program->functions[i].is_main) {
-            count++;
-        }
-    }
-
-    switch (count) {
-        case 0:
-            return 3;
-        case 1:
-            return 0;
-        default:
-            return 4;
-    }
-}
-
 int semantic_main_function_pass(ASTProgram* program) {
     ASTFunction main_function;
 
@@ -576,7 +559,7 @@ int semantic_main_function_pass(ASTProgram* program) {
         case 0:
             return 3;
         case 1:
-            return 0;
+            break;
         default:
             return 4;
     }
