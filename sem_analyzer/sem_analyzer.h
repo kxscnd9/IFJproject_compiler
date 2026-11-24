@@ -1,6 +1,6 @@
 /**
  * @file    sem_analyzer.h
- * @author  Kristian Duzek <xduzekk00>
+ * @author  Kristian Duzek <xduzekk00>, Filip Nyahay <xnyahaf00>
  * @date    Created : 15.11.2026
  *          Last modified : 23.11.2026
  * @brief   Header file for the semantic analyzer
@@ -21,5 +21,7 @@ static int analyze_expression_type(const ASTExpression* expr,
 static bool types_compatible(DataType expected, DataType actual);
 static int analyze_expression_type(const ASTExpression* expr,
                                    DataType* out_type);
+
+int semantic_main_function_pass(ASTProgram* program);
 
 #endif

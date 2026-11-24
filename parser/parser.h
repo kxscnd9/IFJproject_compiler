@@ -17,17 +17,17 @@ struct scanner;
 struct ast_program;
 
 typedef struct {
-    struct scanner *scanner;
+    struct scanner* scanner;
     struct token current;
 
-    ScopeTable *scopes;
+    ScopeTable* scopes;
 
     size_t line_indent;
     bool at_line_start;
 } Parser;
 
-void parser_advance(Parser *parser);
-int parser_function(struct scanner *scanner,struct ast_program **ast_out);
-int parser_parse_function (Parser *parser, ASTFunction *out_function);
+void parser_advance(Parser* parser);
+int parser_function(struct scanner* scanner, struct ast_program** ast_out);
+int parser_parse_function(Parser* parser, ASTFunction* out_function);
 
 #endif

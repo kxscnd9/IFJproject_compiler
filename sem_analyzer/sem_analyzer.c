@@ -26,10 +26,14 @@ int semantic_analyze(ASTProgram* program) {
         return 99;
     }
 
+    int main_function_semantic_control = semantic_main_function_pass(program);
+    if (main_function_semantic_control != 0) {
+        return main_function_semantic_control;
+    }
+
     // Analyze each function in the program
     for (size_t i = 0; i < program->function_count; ++i) {
         ASTFunction* function = &program->functions[i];
-
         if (function == NULL || function->body == NULL) {
             return 99;
         }
@@ -346,6 +350,16 @@ int analyze_block(const ASTBlock* block) {
 }
 
 /**
+ * @brief Checks whether a data type is numeric.
+ *
+ * @param type Type to test.
+ * @return true for integer and double types, otherwise false.
+ */
+static bool is_numeric_type(DataType type) {
+    return type == T_INT || type == T_DOUBLE;
+}
+
+/**
  * @brief Checks whether a data type supports equality comparison.
  *
  * @param type Type to test.
@@ -370,8 +384,7 @@ static bool is_equality_comparable_type(DataType type) {
  */
 static bool are_comparable_types(ASTOperator operator, DataType left,
                                  DataType right) {
-    if ((left == T_INT || left == T_DOUBLE) &&
-        (right == T_INT || right == T_DOUBLE)) {
+    if (is_numeric_type(left) && is_numeric_type(right)) {
         return true;
     }
 
@@ -529,4 +542,35 @@ static int analyze_expression_type(const ASTExpression* expr,
         default:
             return 99;
     }
+}
+
+int semantic_main_function_pass(ASTProgram* program) {
+    ASTFunction main_function;
+
+    int count = 0;
+    for (size_t i = 0; i < program->function_count; i++) {
+        if (program->functions[i].is_main) {
+            main_function = program->functions[i];
+            count++;
+        }
+    }
+
+    switch (count) {
+        case 0:
+            return 3;
+        case 1:
+            break;
+        default:
+            return 4;
+    }
+
+    if (main_function.param_count != 0) {
+        return 5;
+    }
+
+    if (main_function.symbol->data_type != T_UNIT) {
+        return 6;
+    }
+
+    return 0;
 }

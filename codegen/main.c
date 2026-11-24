@@ -7,8 +7,8 @@
 #include <stdlib.h>
 
 #include "../parser/parser.h"
-#include "ir.h"
 #include "codegen.h"
+#include "ir.h"
 
 void print_ir(IR ir) {
     for (size_t i = 0; i < ir.instructions.len; i++) {
@@ -16,8 +16,7 @@ void print_ir(IR ir) {
     }
 }
 
-const char* get_main_function_name(ASTProgram* ast)
-{
+const char* get_main_function_name(ASTProgram* ast) {
     for (size_t i = 0; i < ast->function_count; i++) {
         if (ast->functions[i].is_main) {
             return ast->functions[i].symbol->key;
@@ -25,6 +24,10 @@ const char* get_main_function_name(ASTProgram* ast)
     }
     return NULL;
 }
+
+// I'm really sorry but the previous comment also reformatted
+// some code using clang format, since its mandatory
+// but i forgot to add it into the commit message
 
 int main(int argc, char** argv) {
     struct scanner lexer = {0};

@@ -11,7 +11,6 @@
 
 #include "ir.h"
 
-
 /**
  * Assert macro for ifj compiler project
  * used to assert the state of the program
@@ -20,10 +19,11 @@
  * when assertion failes, the macro calls
  * exit with code 99, meaning internal compiler error
  */
-#define ifj_assert(_e, ...) \
-    if (!(_e)) { \
-        fprintf(stderr, "assertion failed (%s.c): " __VA_ARGS__ "\n", __func__); \
-        exit(99); \
+#define ifj_assert(_e, ...)                                           \
+    if (!(_e)) {                                                      \
+        fprintf(stderr, "assertion failed (%s.c): " __VA_ARGS__ "\n", \
+                __func__);                                            \
+        exit(99);                                                     \
     }
 
 typedef enum StorageSpecifier {
@@ -36,4 +36,4 @@ typedef enum StorageSpecifier {
 void generate_builtins(FILE* output_file);
 int generate_target_code(IR ir, FILE* output_file);
 
-#endif//CODEGEN_H__
+#endif  // CODEGEN_H__

@@ -8,6 +8,7 @@
 #define TAC_H__
 
 #include <stdint.h>
+
 #include "../symtable/symtable.h"
 
 /**
@@ -18,15 +19,14 @@
  * when assertion failes, the macro calls
  * exit with code 99, meaning internal compiler error
  */
-#define ifj_assert(_e, ...) \
-    if (!(_e)) { \
-        fprintf(stderr, "assertion failed (%s.c): " __VA_ARGS__ "\n", __func__); \
-        exit(99); \
+#define ifj_assert(_e, ...)                                           \
+    if (!(_e)) {                                                      \
+        fprintf(stderr, "assertion failed (%s.c): " __VA_ARGS__ "\n", \
+                __func__);                                            \
+        exit(99);                                                     \
     }
 
-#define debug_println(msg) \
-    fprintf(stderr, "%s %s\n", __func__, (msg));
-
+#define debug_println(msg) fprintf(stderr, "%s %s\n", __func__, (msg));
 
 // Three Address Code (TAC) Intermediate Representation
 // Heavily inspired by chapter 6 in the dragon Compiler book
@@ -36,14 +36,14 @@ typedef enum AddressKind {
     Addr_Name,
     Addr_Constant,
     Addr_Temp,
-    Addr_Label, // Helper
+    Addr_Label,  // Helper
 } AddressKind;
 
 typedef enum ConstantKind {
     Constant_Int,
     Constant_Double,
     Constant_String,
-    Constant_Unit, // Idk if this is necessary
+    Constant_Unit,  // Idk if this is necessary
 } ConstantKind;
 
 typedef struct AddressConstant {
@@ -78,6 +78,7 @@ void address_print(Address address);
 typedef enum Opcode {
     Opcode_None = 0,
     Opcode_Binary,
+    Opcode_Unary,
     Opcode_Copy,
     Opcode_Label,
     Opcode_Uncond_Jmp,
@@ -92,6 +93,7 @@ typedef enum BinaryOperation {
     Op_Add,
     Op_Sub,
     Op_Mul,
+    Op_Idiv,
     Op_Div,
     Op_Gt,
     Op_Gte,
@@ -109,15 +111,21 @@ typedef struct Instruction {
     Address result, arg1, arg2;
 } Instruction;
 
-Instruction instruction_binary(Address result, BinaryOperation op, Address arg1, Address arg2);
+Instruction instruction_binary(Address result, BinaryOperation op, Address arg1,
+                               Address arg2);
+// NOTE (Filip Nyahay, 24-11-2026): BinaryOperation enum name
+// is kind of misleading, since its also used for unary operation
+Instruction instruction_unary(Address result, BinaryOperation op, Address arg1);
 Instruction instruction_copy(Address dest, Address source);
 Instruction instruction_label(Address lbl);
 Instruction instruction_uncond_jmp(Address lbl);
-Instruction instruction_cond_jmp(Address cond, Address if_true_label, Address if_false_lbl);
-Instruction instruction_funcall(Address result, Address fun_name, Address param_count);
+Instruction instruction_cond_jmp(Address cond, Address if_true_label,
+                                 Address if_false_lbl);
+Instruction instruction_funcall(Address result, Address fun_name,
+                                Address param_count);
 Instruction instruction_param(Address param, Address param_name);
 Instruction instruction_return(Address value);
 
 void instruction_print(Instruction instruction);
 
-#endif//TAC_H__
+#endif  // TAC_H__

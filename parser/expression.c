@@ -8,11 +8,11 @@
 
 #include "expression.h"
 
+#include <limits.h>
+#include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
-#include <limits.h>
 #include <string.h>
-#include <math.h>
 
 typedef enum {
     PREC_PLUS,
@@ -45,283 +45,253 @@ typedef enum {
     PREC_REL_GREATER
 } PrecedenceRelation;
 
-static const PrecedenceRelation precedence_table[PREC_TERMINAL_COUNT][PREC_TERMINAL_COUNT] = {
-    [PREC_OPERAND] = {
-        [PREC_PLUS] = PREC_REL_GREATER,
-        [PREC_MINUS] = PREC_REL_GREATER,
-        [PREC_MULTIPLY] = PREC_REL_GREATER,
-        [PREC_DIVIDE] = PREC_REL_GREATER,
+static const PrecedenceRelation
+    precedence_table[PREC_TERMINAL_COUNT][PREC_TERMINAL_COUNT] = {
+        [PREC_OPERAND] = {[PREC_PLUS] = PREC_REL_GREATER,
+                          [PREC_MINUS] = PREC_REL_GREATER,
+                          [PREC_MULTIPLY] = PREC_REL_GREATER,
+                          [PREC_DIVIDE] = PREC_REL_GREATER,
 
-        [PREC_LESS] = PREC_REL_GREATER,
-        [PREC_LESS_EQUAL] = PREC_REL_GREATER,
-        [PREC_GREATER] = PREC_REL_GREATER,
-        [PREC_GREATER_EQUAL] = PREC_REL_GREATER,
-        [PREC_EQUAL] = PREC_REL_GREATER,
-        [PREC_NOT_EQUAL] = PREC_REL_GREATER,
+                          [PREC_LESS] = PREC_REL_GREATER,
+                          [PREC_LESS_EQUAL] = PREC_REL_GREATER,
+                          [PREC_GREATER] = PREC_REL_GREATER,
+                          [PREC_GREATER_EQUAL] = PREC_REL_GREATER,
+                          [PREC_EQUAL] = PREC_REL_GREATER,
+                          [PREC_NOT_EQUAL] = PREC_REL_GREATER,
 
-        [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
-        [PREC_END] = PREC_REL_GREATER
-    },
-    [PREC_PLUS] = {
-        [PREC_OPERAND] = PREC_REL_LESS,
-        [PREC_OPEN_PAREN] = PREC_REL_LESS,
-        [PREC_NEGATE] = PREC_REL_LESS,
-        [PREC_PLUS] = PREC_REL_GREATER,
-        [PREC_MINUS] = PREC_REL_GREATER,
-        [PREC_MULTIPLY] = PREC_REL_LESS,
-        [PREC_DIVIDE] = PREC_REL_LESS,
+                          [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
+                          [PREC_END] = PREC_REL_GREATER},
+        [PREC_PLUS] = {[PREC_OPERAND] = PREC_REL_LESS,
+                       [PREC_OPEN_PAREN] = PREC_REL_LESS,
+                       [PREC_NEGATE] = PREC_REL_LESS,
+                       [PREC_PLUS] = PREC_REL_GREATER,
+                       [PREC_MINUS] = PREC_REL_GREATER,
+                       [PREC_MULTIPLY] = PREC_REL_LESS,
+                       [PREC_DIVIDE] = PREC_REL_LESS,
 
-        [PREC_LESS] = PREC_REL_GREATER,
-        [PREC_LESS_EQUAL] = PREC_REL_GREATER,
-        [PREC_GREATER] = PREC_REL_GREATER,
-        [PREC_GREATER_EQUAL] = PREC_REL_GREATER,
-        [PREC_EQUAL] = PREC_REL_GREATER,
-        [PREC_NOT_EQUAL] = PREC_REL_GREATER,
+                       [PREC_LESS] = PREC_REL_GREATER,
+                       [PREC_LESS_EQUAL] = PREC_REL_GREATER,
+                       [PREC_GREATER] = PREC_REL_GREATER,
+                       [PREC_GREATER_EQUAL] = PREC_REL_GREATER,
+                       [PREC_EQUAL] = PREC_REL_GREATER,
+                       [PREC_NOT_EQUAL] = PREC_REL_GREATER,
 
-        [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
-        [PREC_END] = PREC_REL_GREATER
-    },
-    [PREC_MINUS] = {
-        [PREC_OPERAND] = PREC_REL_LESS,
-        [PREC_OPEN_PAREN] = PREC_REL_LESS,
-        [PREC_NEGATE] = PREC_REL_LESS,
-        [PREC_PLUS] = PREC_REL_GREATER,
-        [PREC_MINUS] = PREC_REL_GREATER,
-        [PREC_MULTIPLY] = PREC_REL_LESS,
-        [PREC_DIVIDE] = PREC_REL_LESS,
+                       [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
+                       [PREC_END] = PREC_REL_GREATER},
+        [PREC_MINUS] = {[PREC_OPERAND] = PREC_REL_LESS,
+                        [PREC_OPEN_PAREN] = PREC_REL_LESS,
+                        [PREC_NEGATE] = PREC_REL_LESS,
+                        [PREC_PLUS] = PREC_REL_GREATER,
+                        [PREC_MINUS] = PREC_REL_GREATER,
+                        [PREC_MULTIPLY] = PREC_REL_LESS,
+                        [PREC_DIVIDE] = PREC_REL_LESS,
 
-        [PREC_LESS] = PREC_REL_GREATER,
-        [PREC_LESS_EQUAL] = PREC_REL_GREATER,
-        [PREC_GREATER] = PREC_REL_GREATER,
-        [PREC_GREATER_EQUAL] = PREC_REL_GREATER,
-        [PREC_EQUAL] = PREC_REL_GREATER,
-        [PREC_NOT_EQUAL] = PREC_REL_GREATER,
+                        [PREC_LESS] = PREC_REL_GREATER,
+                        [PREC_LESS_EQUAL] = PREC_REL_GREATER,
+                        [PREC_GREATER] = PREC_REL_GREATER,
+                        [PREC_GREATER_EQUAL] = PREC_REL_GREATER,
+                        [PREC_EQUAL] = PREC_REL_GREATER,
+                        [PREC_NOT_EQUAL] = PREC_REL_GREATER,
 
-        [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
-        [PREC_END] = PREC_REL_GREATER
-    },
-    [PREC_MULTIPLY] = {
-        [PREC_OPERAND] = PREC_REL_LESS,
-        [PREC_OPEN_PAREN] = PREC_REL_LESS,
-        [PREC_NEGATE] = PREC_REL_LESS,
-        [PREC_PLUS] = PREC_REL_GREATER,
-        [PREC_MINUS] = PREC_REL_GREATER,
-        [PREC_MULTIPLY] = PREC_REL_GREATER,
-        [PREC_DIVIDE] = PREC_REL_GREATER,
+                        [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
+                        [PREC_END] = PREC_REL_GREATER},
+        [PREC_MULTIPLY] = {[PREC_OPERAND] = PREC_REL_LESS,
+                           [PREC_OPEN_PAREN] = PREC_REL_LESS,
+                           [PREC_NEGATE] = PREC_REL_LESS,
+                           [PREC_PLUS] = PREC_REL_GREATER,
+                           [PREC_MINUS] = PREC_REL_GREATER,
+                           [PREC_MULTIPLY] = PREC_REL_GREATER,
+                           [PREC_DIVIDE] = PREC_REL_GREATER,
 
-        [PREC_LESS] = PREC_REL_GREATER,
-        [PREC_LESS_EQUAL] = PREC_REL_GREATER,
-        [PREC_GREATER] = PREC_REL_GREATER,
-        [PREC_GREATER_EQUAL] = PREC_REL_GREATER,
-        [PREC_EQUAL] = PREC_REL_GREATER,
-        [PREC_NOT_EQUAL] = PREC_REL_GREATER,
+                           [PREC_LESS] = PREC_REL_GREATER,
+                           [PREC_LESS_EQUAL] = PREC_REL_GREATER,
+                           [PREC_GREATER] = PREC_REL_GREATER,
+                           [PREC_GREATER_EQUAL] = PREC_REL_GREATER,
+                           [PREC_EQUAL] = PREC_REL_GREATER,
+                           [PREC_NOT_EQUAL] = PREC_REL_GREATER,
 
-        [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
-        [PREC_END] = PREC_REL_GREATER
-    },
-    [PREC_DIVIDE] = {
-        [PREC_OPERAND] = PREC_REL_LESS,
-        [PREC_OPEN_PAREN] = PREC_REL_LESS,
-        [PREC_NEGATE] = PREC_REL_LESS,
-        [PREC_PLUS] = PREC_REL_GREATER,
-        [PREC_MINUS] = PREC_REL_GREATER,
-        [PREC_MULTIPLY] = PREC_REL_GREATER,
-        [PREC_DIVIDE] = PREC_REL_GREATER,
+                           [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
+                           [PREC_END] = PREC_REL_GREATER},
+        [PREC_DIVIDE] = {[PREC_OPERAND] = PREC_REL_LESS,
+                         [PREC_OPEN_PAREN] = PREC_REL_LESS,
+                         [PREC_NEGATE] = PREC_REL_LESS,
+                         [PREC_PLUS] = PREC_REL_GREATER,
+                         [PREC_MINUS] = PREC_REL_GREATER,
+                         [PREC_MULTIPLY] = PREC_REL_GREATER,
+                         [PREC_DIVIDE] = PREC_REL_GREATER,
 
-        [PREC_LESS] = PREC_REL_GREATER,
-        [PREC_LESS_EQUAL] = PREC_REL_GREATER,
-        [PREC_GREATER] = PREC_REL_GREATER,
-        [PREC_GREATER_EQUAL] = PREC_REL_GREATER,
-        [PREC_EQUAL] = PREC_REL_GREATER,
-        [PREC_NOT_EQUAL] = PREC_REL_GREATER,
+                         [PREC_LESS] = PREC_REL_GREATER,
+                         [PREC_LESS_EQUAL] = PREC_REL_GREATER,
+                         [PREC_GREATER] = PREC_REL_GREATER,
+                         [PREC_GREATER_EQUAL] = PREC_REL_GREATER,
+                         [PREC_EQUAL] = PREC_REL_GREATER,
+                         [PREC_NOT_EQUAL] = PREC_REL_GREATER,
 
-        [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
-        [PREC_END] = PREC_REL_GREATER
-    },
-    [PREC_OPEN_PAREN] = {
-        [PREC_OPERAND] = PREC_REL_LESS,
-        [PREC_OPEN_PAREN] = PREC_REL_LESS,
-        [PREC_NEGATE] = PREC_REL_LESS,
-        [PREC_PLUS] = PREC_REL_LESS,
-        [PREC_MINUS] = PREC_REL_LESS,
-        [PREC_MULTIPLY] = PREC_REL_LESS,
-        [PREC_DIVIDE] = PREC_REL_LESS,
+                         [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
+                         [PREC_END] = PREC_REL_GREATER},
+        [PREC_OPEN_PAREN] = {[PREC_OPERAND] = PREC_REL_LESS,
+                             [PREC_OPEN_PAREN] = PREC_REL_LESS,
+                             [PREC_NEGATE] = PREC_REL_LESS,
+                             [PREC_PLUS] = PREC_REL_LESS,
+                             [PREC_MINUS] = PREC_REL_LESS,
+                             [PREC_MULTIPLY] = PREC_REL_LESS,
+                             [PREC_DIVIDE] = PREC_REL_LESS,
 
-        [PREC_LESS] = PREC_REL_LESS,
-        [PREC_LESS_EQUAL] = PREC_REL_LESS,
-        [PREC_GREATER] = PREC_REL_LESS,
-        [PREC_GREATER_EQUAL] = PREC_REL_LESS,
-        [PREC_EQUAL] = PREC_REL_LESS,
-        [PREC_NOT_EQUAL] = PREC_REL_LESS,
+                             [PREC_LESS] = PREC_REL_LESS,
+                             [PREC_LESS_EQUAL] = PREC_REL_LESS,
+                             [PREC_GREATER] = PREC_REL_LESS,
+                             [PREC_GREATER_EQUAL] = PREC_REL_LESS,
+                             [PREC_EQUAL] = PREC_REL_LESS,
+                             [PREC_NOT_EQUAL] = PREC_REL_LESS,
 
-        [PREC_CLOSE_PAREN] = PREC_REL_EQUAL
-    },
-    [PREC_CLOSE_PAREN] = {
-        [PREC_PLUS] = PREC_REL_GREATER,
-        [PREC_MINUS] = PREC_REL_GREATER,
-        [PREC_MULTIPLY] = PREC_REL_GREATER,
-        [PREC_DIVIDE] = PREC_REL_GREATER,
+                             [PREC_CLOSE_PAREN] = PREC_REL_EQUAL},
+        [PREC_CLOSE_PAREN] = {[PREC_PLUS] = PREC_REL_GREATER,
+                              [PREC_MINUS] = PREC_REL_GREATER,
+                              [PREC_MULTIPLY] = PREC_REL_GREATER,
+                              [PREC_DIVIDE] = PREC_REL_GREATER,
 
-        [PREC_LESS] = PREC_REL_GREATER,
-        [PREC_LESS_EQUAL] = PREC_REL_GREATER,
-        [PREC_GREATER] = PREC_REL_GREATER,
-        [PREC_GREATER_EQUAL] = PREC_REL_GREATER,
-        [PREC_EQUAL] = PREC_REL_GREATER,
-        [PREC_NOT_EQUAL] = PREC_REL_GREATER,
+                              [PREC_LESS] = PREC_REL_GREATER,
+                              [PREC_LESS_EQUAL] = PREC_REL_GREATER,
+                              [PREC_GREATER] = PREC_REL_GREATER,
+                              [PREC_GREATER_EQUAL] = PREC_REL_GREATER,
+                              [PREC_EQUAL] = PREC_REL_GREATER,
+                              [PREC_NOT_EQUAL] = PREC_REL_GREATER,
 
-        [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
-        [PREC_END] = PREC_REL_GREATER 
-    },
-    [PREC_NEGATE] = {
-        [PREC_OPERAND] = PREC_REL_LESS,
-        [PREC_OPEN_PAREN] = PREC_REL_LESS,
-        [PREC_NEGATE] = PREC_REL_LESS,
-        [PREC_PLUS] = PREC_REL_GREATER,
-        [PREC_MINUS] = PREC_REL_GREATER,
-        [PREC_MULTIPLY] = PREC_REL_GREATER,
-        [PREC_DIVIDE] = PREC_REL_GREATER,
+                              [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
+                              [PREC_END] = PREC_REL_GREATER},
+        [PREC_NEGATE] = {[PREC_OPERAND] = PREC_REL_LESS,
+                         [PREC_OPEN_PAREN] = PREC_REL_LESS,
+                         [PREC_NEGATE] = PREC_REL_LESS,
+                         [PREC_PLUS] = PREC_REL_GREATER,
+                         [PREC_MINUS] = PREC_REL_GREATER,
+                         [PREC_MULTIPLY] = PREC_REL_GREATER,
+                         [PREC_DIVIDE] = PREC_REL_GREATER,
 
-        [PREC_LESS] = PREC_REL_GREATER,
-        [PREC_LESS_EQUAL] = PREC_REL_GREATER,
-        [PREC_GREATER] = PREC_REL_GREATER,
-        [PREC_GREATER_EQUAL] = PREC_REL_GREATER,
-        [PREC_EQUAL] = PREC_REL_GREATER,
-        [PREC_NOT_EQUAL] = PREC_REL_GREATER,
+                         [PREC_LESS] = PREC_REL_GREATER,
+                         [PREC_LESS_EQUAL] = PREC_REL_GREATER,
+                         [PREC_GREATER] = PREC_REL_GREATER,
+                         [PREC_GREATER_EQUAL] = PREC_REL_GREATER,
+                         [PREC_EQUAL] = PREC_REL_GREATER,
+                         [PREC_NOT_EQUAL] = PREC_REL_GREATER,
 
-        [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
-        [PREC_END] = PREC_REL_GREATER
-    },
-    [PREC_LESS] = {
-        [PREC_OPERAND] = PREC_REL_LESS,
-        [PREC_OPEN_PAREN] = PREC_REL_LESS,
-        [PREC_NEGATE] = PREC_REL_LESS,
-        [PREC_PLUS] = PREC_REL_LESS,
-        [PREC_MINUS] = PREC_REL_LESS,
-        [PREC_MULTIPLY] = PREC_REL_LESS,
-        [PREC_DIVIDE] = PREC_REL_LESS,
+                         [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
+                         [PREC_END] = PREC_REL_GREATER},
+        [PREC_LESS] = {[PREC_OPERAND] = PREC_REL_LESS,
+                       [PREC_OPEN_PAREN] = PREC_REL_LESS,
+                       [PREC_NEGATE] = PREC_REL_LESS,
+                       [PREC_PLUS] = PREC_REL_LESS,
+                       [PREC_MINUS] = PREC_REL_LESS,
+                       [PREC_MULTIPLY] = PREC_REL_LESS,
+                       [PREC_DIVIDE] = PREC_REL_LESS,
 
-        [PREC_LESS] = PREC_REL_INVALID,
-        [PREC_LESS_EQUAL] = PREC_REL_INVALID,
-        [PREC_GREATER] = PREC_REL_INVALID,
-        [PREC_GREATER_EQUAL] = PREC_REL_INVALID,
-        [PREC_EQUAL] = PREC_REL_INVALID,
-        [PREC_NOT_EQUAL] = PREC_REL_INVALID,
+                       [PREC_LESS] = PREC_REL_INVALID,
+                       [PREC_LESS_EQUAL] = PREC_REL_INVALID,
+                       [PREC_GREATER] = PREC_REL_INVALID,
+                       [PREC_GREATER_EQUAL] = PREC_REL_INVALID,
+                       [PREC_EQUAL] = PREC_REL_INVALID,
+                       [PREC_NOT_EQUAL] = PREC_REL_INVALID,
 
-        [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
-        [PREC_END] = PREC_REL_GREATER
-    },
-    [PREC_LESS_EQUAL] = {
-        [PREC_OPERAND] = PREC_REL_LESS,
-        [PREC_OPEN_PAREN] = PREC_REL_LESS,
-        [PREC_NEGATE] = PREC_REL_LESS,
-        [PREC_PLUS] = PREC_REL_LESS,
-        [PREC_MINUS] = PREC_REL_LESS,
-        [PREC_MULTIPLY] = PREC_REL_LESS,
-        [PREC_DIVIDE] = PREC_REL_LESS,
+                       [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
+                       [PREC_END] = PREC_REL_GREATER},
+        [PREC_LESS_EQUAL] = {[PREC_OPERAND] = PREC_REL_LESS,
+                             [PREC_OPEN_PAREN] = PREC_REL_LESS,
+                             [PREC_NEGATE] = PREC_REL_LESS,
+                             [PREC_PLUS] = PREC_REL_LESS,
+                             [PREC_MINUS] = PREC_REL_LESS,
+                             [PREC_MULTIPLY] = PREC_REL_LESS,
+                             [PREC_DIVIDE] = PREC_REL_LESS,
 
-        [PREC_LESS] = PREC_REL_INVALID,
-        [PREC_LESS_EQUAL] = PREC_REL_INVALID,
-        [PREC_GREATER] = PREC_REL_INVALID,
-        [PREC_GREATER_EQUAL] = PREC_REL_INVALID,
-        [PREC_EQUAL] = PREC_REL_INVALID,
-        [PREC_NOT_EQUAL] = PREC_REL_INVALID,
+                             [PREC_LESS] = PREC_REL_INVALID,
+                             [PREC_LESS_EQUAL] = PREC_REL_INVALID,
+                             [PREC_GREATER] = PREC_REL_INVALID,
+                             [PREC_GREATER_EQUAL] = PREC_REL_INVALID,
+                             [PREC_EQUAL] = PREC_REL_INVALID,
+                             [PREC_NOT_EQUAL] = PREC_REL_INVALID,
 
-        [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
-        [PREC_END] = PREC_REL_GREATER
-    },
-    [PREC_GREATER] = {
-        [PREC_OPERAND] = PREC_REL_LESS,
-        [PREC_OPEN_PAREN] = PREC_REL_LESS,
-        [PREC_NEGATE] = PREC_REL_LESS,
-        [PREC_PLUS] = PREC_REL_LESS,
-        [PREC_MINUS] = PREC_REL_LESS,
-        [PREC_MULTIPLY] = PREC_REL_LESS,
-        [PREC_DIVIDE] = PREC_REL_LESS,
+                             [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
+                             [PREC_END] = PREC_REL_GREATER},
+        [PREC_GREATER] = {[PREC_OPERAND] = PREC_REL_LESS,
+                          [PREC_OPEN_PAREN] = PREC_REL_LESS,
+                          [PREC_NEGATE] = PREC_REL_LESS,
+                          [PREC_PLUS] = PREC_REL_LESS,
+                          [PREC_MINUS] = PREC_REL_LESS,
+                          [PREC_MULTIPLY] = PREC_REL_LESS,
+                          [PREC_DIVIDE] = PREC_REL_LESS,
 
-        [PREC_LESS] = PREC_REL_INVALID,
-        [PREC_LESS_EQUAL] = PREC_REL_INVALID,
-        [PREC_GREATER] = PREC_REL_INVALID,
-        [PREC_GREATER_EQUAL] = PREC_REL_INVALID,
-        [PREC_EQUAL] = PREC_REL_INVALID,
-        [PREC_NOT_EQUAL] = PREC_REL_INVALID,
+                          [PREC_LESS] = PREC_REL_INVALID,
+                          [PREC_LESS_EQUAL] = PREC_REL_INVALID,
+                          [PREC_GREATER] = PREC_REL_INVALID,
+                          [PREC_GREATER_EQUAL] = PREC_REL_INVALID,
+                          [PREC_EQUAL] = PREC_REL_INVALID,
+                          [PREC_NOT_EQUAL] = PREC_REL_INVALID,
 
-        [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
-        [PREC_END] = PREC_REL_GREATER
-    },
-    [PREC_GREATER_EQUAL] = {
-        [PREC_OPERAND] = PREC_REL_LESS,
-        [PREC_OPEN_PAREN] = PREC_REL_LESS,
-        [PREC_NEGATE] = PREC_REL_LESS,
-        [PREC_PLUS] = PREC_REL_LESS,
-        [PREC_MINUS] = PREC_REL_LESS,
-        [PREC_MULTIPLY] = PREC_REL_LESS,
-        [PREC_DIVIDE] = PREC_REL_LESS,
+                          [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
+                          [PREC_END] = PREC_REL_GREATER},
+        [PREC_GREATER_EQUAL] = {[PREC_OPERAND] = PREC_REL_LESS,
+                                [PREC_OPEN_PAREN] = PREC_REL_LESS,
+                                [PREC_NEGATE] = PREC_REL_LESS,
+                                [PREC_PLUS] = PREC_REL_LESS,
+                                [PREC_MINUS] = PREC_REL_LESS,
+                                [PREC_MULTIPLY] = PREC_REL_LESS,
+                                [PREC_DIVIDE] = PREC_REL_LESS,
 
-        [PREC_LESS] = PREC_REL_INVALID,
-        [PREC_LESS_EQUAL] = PREC_REL_INVALID,
-        [PREC_GREATER] = PREC_REL_INVALID,
-        [PREC_GREATER_EQUAL] = PREC_REL_INVALID,
-        [PREC_EQUAL] = PREC_REL_INVALID,
-        [PREC_NOT_EQUAL] = PREC_REL_INVALID,
+                                [PREC_LESS] = PREC_REL_INVALID,
+                                [PREC_LESS_EQUAL] = PREC_REL_INVALID,
+                                [PREC_GREATER] = PREC_REL_INVALID,
+                                [PREC_GREATER_EQUAL] = PREC_REL_INVALID,
+                                [PREC_EQUAL] = PREC_REL_INVALID,
+                                [PREC_NOT_EQUAL] = PREC_REL_INVALID,
 
-        [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
-        [PREC_END] = PREC_REL_GREATER
-    },
-    [PREC_EQUAL] = {
-        [PREC_OPERAND] = PREC_REL_LESS,
-        [PREC_OPEN_PAREN] = PREC_REL_LESS,
-        [PREC_NEGATE] = PREC_REL_LESS,
-        [PREC_PLUS] = PREC_REL_LESS,
-        [PREC_MINUS] = PREC_REL_LESS,
-        [PREC_MULTIPLY] = PREC_REL_LESS,
-        [PREC_DIVIDE] = PREC_REL_LESS,
+                                [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
+                                [PREC_END] = PREC_REL_GREATER},
+        [PREC_EQUAL] = {[PREC_OPERAND] = PREC_REL_LESS,
+                        [PREC_OPEN_PAREN] = PREC_REL_LESS,
+                        [PREC_NEGATE] = PREC_REL_LESS,
+                        [PREC_PLUS] = PREC_REL_LESS,
+                        [PREC_MINUS] = PREC_REL_LESS,
+                        [PREC_MULTIPLY] = PREC_REL_LESS,
+                        [PREC_DIVIDE] = PREC_REL_LESS,
 
-        [PREC_LESS] = PREC_REL_INVALID,
-        [PREC_LESS_EQUAL] = PREC_REL_INVALID,
-        [PREC_GREATER] = PREC_REL_INVALID,
-        [PREC_GREATER_EQUAL] = PREC_REL_INVALID,
-        [PREC_EQUAL] = PREC_REL_INVALID,
-        [PREC_NOT_EQUAL] = PREC_REL_INVALID,
+                        [PREC_LESS] = PREC_REL_INVALID,
+                        [PREC_LESS_EQUAL] = PREC_REL_INVALID,
+                        [PREC_GREATER] = PREC_REL_INVALID,
+                        [PREC_GREATER_EQUAL] = PREC_REL_INVALID,
+                        [PREC_EQUAL] = PREC_REL_INVALID,
+                        [PREC_NOT_EQUAL] = PREC_REL_INVALID,
 
-        [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
-        [PREC_END] = PREC_REL_GREATER
-    },
-    [PREC_NOT_EQUAL] = {
-        [PREC_OPERAND] = PREC_REL_LESS,
-        [PREC_OPEN_PAREN] = PREC_REL_LESS,
-        [PREC_NEGATE] = PREC_REL_LESS,
-        [PREC_PLUS] = PREC_REL_LESS,
-        [PREC_MINUS] = PREC_REL_LESS,
-        [PREC_MULTIPLY] = PREC_REL_LESS,
-        [PREC_DIVIDE] = PREC_REL_LESS,
+                        [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
+                        [PREC_END] = PREC_REL_GREATER},
+        [PREC_NOT_EQUAL] = {[PREC_OPERAND] = PREC_REL_LESS,
+                            [PREC_OPEN_PAREN] = PREC_REL_LESS,
+                            [PREC_NEGATE] = PREC_REL_LESS,
+                            [PREC_PLUS] = PREC_REL_LESS,
+                            [PREC_MINUS] = PREC_REL_LESS,
+                            [PREC_MULTIPLY] = PREC_REL_LESS,
+                            [PREC_DIVIDE] = PREC_REL_LESS,
 
-        [PREC_LESS] = PREC_REL_INVALID,
-        [PREC_LESS_EQUAL] = PREC_REL_INVALID,
-        [PREC_GREATER] = PREC_REL_INVALID,
-        [PREC_GREATER_EQUAL] = PREC_REL_INVALID,
-        [PREC_EQUAL] = PREC_REL_INVALID,
-        [PREC_NOT_EQUAL] = PREC_REL_INVALID,
+                            [PREC_LESS] = PREC_REL_INVALID,
+                            [PREC_LESS_EQUAL] = PREC_REL_INVALID,
+                            [PREC_GREATER] = PREC_REL_INVALID,
+                            [PREC_GREATER_EQUAL] = PREC_REL_INVALID,
+                            [PREC_EQUAL] = PREC_REL_INVALID,
+                            [PREC_NOT_EQUAL] = PREC_REL_INVALID,
 
-        [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
-        [PREC_END] = PREC_REL_GREATER
-    },
-    [PREC_END] = {
-        [PREC_OPERAND] = PREC_REL_LESS,
-        [PREC_OPEN_PAREN] = PREC_REL_LESS,
-        [PREC_NEGATE] = PREC_REL_LESS,
-        [PREC_PLUS] = PREC_REL_LESS,
-        [PREC_MINUS] = PREC_REL_LESS,
-        [PREC_MULTIPLY] = PREC_REL_LESS,
-        [PREC_DIVIDE] = PREC_REL_LESS,
+                            [PREC_CLOSE_PAREN] = PREC_REL_GREATER,
+                            [PREC_END] = PREC_REL_GREATER},
+        [PREC_END] = {[PREC_OPERAND] = PREC_REL_LESS,
+                      [PREC_OPEN_PAREN] = PREC_REL_LESS,
+                      [PREC_NEGATE] = PREC_REL_LESS,
+                      [PREC_PLUS] = PREC_REL_LESS,
+                      [PREC_MINUS] = PREC_REL_LESS,
+                      [PREC_MULTIPLY] = PREC_REL_LESS,
+                      [PREC_DIVIDE] = PREC_REL_LESS,
 
-        [PREC_LESS] = PREC_REL_LESS,
-        [PREC_LESS_EQUAL] = PREC_REL_LESS,
-        [PREC_GREATER] = PREC_REL_LESS,
-        [PREC_GREATER_EQUAL] = PREC_REL_LESS,
-        [PREC_EQUAL] = PREC_REL_LESS,
-        [PREC_NOT_EQUAL] = PREC_REL_LESS
-    }
-};
+                      [PREC_LESS] = PREC_REL_LESS,
+                      [PREC_LESS_EQUAL] = PREC_REL_LESS,
+                      [PREC_GREATER] = PREC_REL_LESS,
+                      [PREC_GREATER_EQUAL] = PREC_REL_LESS,
+                      [PREC_EQUAL] = PREC_REL_LESS,
+                      [PREC_NOT_EQUAL] = PREC_REL_LESS}};
 
 typedef enum {
     EXPR_ITEM_TERMINAL,
@@ -330,26 +300,25 @@ typedef enum {
 } ExpressionItemKind;
 
 typedef struct {
-   ExpressionItemKind kind;
-   PrecedenceTerminal terminal;
-   ASTExpression *expression;
+    ExpressionItemKind kind;
+    PrecedenceTerminal terminal;
+    ASTExpression* expression;
 } ExpressionStackItem;
 
 typedef struct {
-    ExpressionStackItem *items;
+    ExpressionStackItem* items;
     size_t count;
     size_t capacity;
 } ExpressionStack;
 
-static void expression_stack_init (ExpressionStack *stack)
-{
+static void expression_stack_init(ExpressionStack* stack) {
     stack->items = NULL;
     stack->count = 0;
     stack->capacity = 0;
 }
 
-static int expression_stack_push (ExpressionStack *stack, ExpressionStackItem item)
-{
+static int expression_stack_push(ExpressionStack* stack,
+                                 ExpressionStackItem item) {
     if (stack->count == stack->capacity) {
         size_t max_capacity = SIZE_MAX / sizeof *stack->items;
         size_t new_capacity;
@@ -366,7 +335,8 @@ static int expression_stack_push (ExpressionStack *stack, ExpressionStackItem it
             new_capacity = stack->capacity * 2;
         }
 
-        ExpressionStackItem *new_items = realloc(stack->items, new_capacity * sizeof *stack->items);
+        ExpressionStackItem* new_items =
+            realloc(stack->items, new_capacity * sizeof *stack->items);
         if (new_items == NULL) {
             return 99;
         }
@@ -381,17 +351,16 @@ static int expression_stack_push (ExpressionStack *stack, ExpressionStackItem it
     return 0;
 }
 
-static int expression_stack_start (ExpressionStack *stack)
-{
+static int expression_stack_start(ExpressionStack* stack) {
     expression_stack_init(stack);
 
-    ExpressionStackItem boundary = {.kind = EXPR_ITEM_TERMINAL, .terminal = PREC_END, .expression = NULL};
+    ExpressionStackItem boundary = {
+        .kind = EXPR_ITEM_TERMINAL, .terminal = PREC_END, .expression = NULL};
 
     return expression_stack_push(stack, boundary);
 }
 
-static void expression_stack_clear (ExpressionStack *stack)
-{
+static void expression_stack_clear(ExpressionStack* stack) {
     for (size_t i = 0; i < stack->count; i++) {
         ast_expression_destroy(stack->items[i].expression);
     }
@@ -399,8 +368,8 @@ static void expression_stack_clear (ExpressionStack *stack)
     expression_stack_init(stack);
 }
 
-static bool expression_stack_top_terminal (const ExpressionStack *stack, size_t *out_index)
-{
+static bool expression_stack_top_terminal(const ExpressionStack* stack,
+                                          size_t* out_index) {
     size_t i = stack->count;
     while (i > 0) {
         i--;
@@ -414,8 +383,7 @@ static bool expression_stack_top_terminal (const ExpressionStack *stack, size_t 
     return false;
 }
 
-static int expression_stack_insert_marker(ExpressionStack *stack)
-{
+static int expression_stack_insert_marker(ExpressionStack* stack) {
     size_t terminal_idx;
 
     if (!expression_stack_top_terminal(stack, &terminal_idx)) {
@@ -424,7 +392,9 @@ static int expression_stack_insert_marker(ExpressionStack *stack)
 
     size_t insert_index = terminal_idx + 1;
 
-    ExpressionStackItem marker = {.kind = EXPR_ITEM_MARKER, .terminal = PREC_TERMINAL_COUNT, .expression = NULL};
+    ExpressionStackItem marker = {.kind = EXPR_ITEM_MARKER,
+                                  .terminal = PREC_TERMINAL_COUNT,
+                                  .expression = NULL};
 
     int result = expression_stack_push(stack, marker);
     if (result != 0) {
@@ -440,13 +410,14 @@ static int expression_stack_insert_marker(ExpressionStack *stack)
     return 0;
 }
 
-static bool expression_token_to_terminal (enum token_types token_type, bool expect_operand, PrecedenceTerminal *out)
-{
+static bool expression_token_to_terminal(enum token_types token_type,
+                                         bool expect_operand,
+                                         PrecedenceTerminal* out) {
     switch (token_type) {
         case TOKEN_PLUS:
             *out = PREC_PLUS;
             return true;
-        
+
         case TOKEN_MINUS:
             if (expect_operand) {
                 *out = PREC_NEGATE;
@@ -474,7 +445,7 @@ static bool expression_token_to_terminal (enum token_types token_type, bool expe
         case TOKEN_GREATER:
             *out = PREC_GREATER;
             return true;
-        
+
         case TOKEN_GREATER_EQUAL:
             *out = PREC_GREATER_EQUAL;
             return true;
@@ -507,8 +478,7 @@ static bool expression_token_to_terminal (enum token_types token_type, bool expe
     }
 }
 
-static int expression_reduce_operand(ExpressionStack *stack)
-{
+static int expression_reduce_operand(ExpressionStack* stack) {
     if (stack->count < 2) {
         return 2;
     }
@@ -520,33 +490,38 @@ static int expression_reduce_operand(ExpressionStack *stack)
         return 2;
     }
 
-    if (stack->items[operand_idx].kind != EXPR_ITEM_TERMINAL || stack->items[operand_idx].terminal != PREC_OPERAND) {
+    if (stack->items[operand_idx].kind != EXPR_ITEM_TERMINAL ||
+        stack->items[operand_idx].terminal != PREC_OPERAND) {
         return 2;
     }
 
-    ASTExpression *expression = stack->items[operand_idx].expression;
+    ASTExpression* expression = stack->items[operand_idx].expression;
     if (expression == NULL) {
         return 99;
     }
 
-    stack->items[marker_idx] = (ExpressionStackItem) 
-    {.kind = EXPR_ITEM_EXPRESSION, .terminal = PREC_TERMINAL_COUNT, .expression = expression};
+    stack->items[marker_idx] =
+        (ExpressionStackItem){.kind = EXPR_ITEM_EXPRESSION,
+                              .terminal = PREC_TERMINAL_COUNT,
+                              .expression = expression};
 
-    stack->items[operand_idx] = (ExpressionStackItem) 
-    {.kind = EXPR_ITEM_MARKER, .terminal = PREC_TERMINAL_COUNT, .expression = NULL};
+    stack->items[operand_idx] =
+        (ExpressionStackItem){.kind = EXPR_ITEM_MARKER,
+                              .terminal = PREC_TERMINAL_COUNT,
+                              .expression = NULL};
 
     stack->count--;
     return 0;
 }
 
-static int expression_create_int_operand (const struct token *token, ASTExpression **out_expression)
-{
+static int expression_create_int_operand(const struct token* token,
+                                         ASTExpression** out_expression) {
     *out_expression = NULL;
 
     if (token->type != TOKEN_INT_LITERAL) {
         return 2;
     }
-    
+
     if (token->value == NULL) {
         return 99;
     }
@@ -554,7 +529,7 @@ static int expression_create_int_operand (const struct token *token, ASTExpressi
     int value = 0;
     bool had_digit = false;
 
-    for (const char *p = token->value; *p != '\0'; p++) {
+    for (const char* p = token->value; *p != '\0'; p++) {
         if (*p == '_') {
             continue;
         }
@@ -576,7 +551,7 @@ static int expression_create_int_operand (const struct token *token, ASTExpressi
         return 2;
     }
 
-    ASTExpression *expression = ast_expression_create_int(value);
+    ASTExpression* expression = ast_expression_create_int(value);
     if (expression == NULL) {
         return 99;
     }
@@ -585,8 +560,7 @@ static int expression_create_int_operand (const struct token *token, ASTExpressi
     return 0;
 }
 
-static bool expression_is_end (enum token_types token_type)
-{
+static bool expression_is_end(enum token_types token_type) {
     switch (token_type) {
         case TOKEN_NEWLINE:
         case TOKEN_INDENTATION:
@@ -600,10 +574,9 @@ static bool expression_is_end (enum token_types token_type)
     }
 }
 
-static char *expression_normalize_double (const char *text)
-{
+static char* expression_normalize_double(const char* text) {
     size_t len = strlen(text);
-    char *copy = malloc(len + 1);
+    char* copy = malloc(len + 1);
     if (copy == NULL) {
         return NULL;
     }
@@ -617,7 +590,7 @@ static char *expression_normalize_double (const char *text)
         }
     }
 
-    if (written > 0 && (copy[written - 1] == 'd' || copy[written-1] == 'D')) {
+    if (written > 0 && (copy[written - 1] == 'd' || copy[written - 1] == 'D')) {
         written--;
     }
 
@@ -625,8 +598,8 @@ static char *expression_normalize_double (const char *text)
     return copy;
 }
 
-static int expression_create_operand (Parser *parser, const struct token *token, ASTExpression **out_expression)
-{
+static int expression_create_operand(Parser* parser, const struct token* token,
+                                     ASTExpression** out_expression) {
     *out_expression = NULL;
 
     if (token->type == TOKEN_INT_LITERAL) {
@@ -637,16 +610,16 @@ static int expression_create_operand (Parser *parser, const struct token *token,
         return 99;
     }
 
-    ASTExpression *expression = NULL;
+    ASTExpression* expression = NULL;
 
     switch (token->type) {
         case TOKEN_DOUBLE_LITERAL: {
-            char *text = expression_normalize_double(token->value);
+            char* text = expression_normalize_double(token->value);
             if (text == NULL) {
                 return 99;
             }
 
-            char *end = NULL;
+            char* end = NULL;
             double value = strtod(text, &end);
 
             if (end == text || *end != '\0' || !isfinite(value)) {
@@ -655,14 +628,15 @@ static int expression_create_operand (Parser *parser, const struct token *token,
 
             expression = ast_expression_create_double(value);
         } break;
-        
+
         case TOKEN_STRING_LITERAL:
             expression = ast_expression_create_string(token->value);
             break;
-        
+
         case TOKEN_ID: {
-            SymbolData* symbol =  scope_table_is_declared(parser->scopes, token->value);
-            
+            SymbolData* symbol =
+                scope_table_is_declared(parser->scopes, token->value);
+
             // TODO (Filip Nyahay, 19-11-2026): semnatic check !!!!!!
 
             // NOTE (Filip Nyahay, 17-11-2026):
@@ -670,12 +644,13 @@ static int expression_create_operand (Parser *parser, const struct token *token,
             // there might be wrong error codes being returned
             // need to test and check output
 
-            // int result = parser_resolve_variable(parser->scopes, token->value, &reference);
-            // if (result != 0) {
+            // int result = parser_resolve_variable(parser->scopes,
+            // token->value, &reference); if (result != 0) {
             //     if (result == 3 || result == 6) {
             //         parser_advance(parser);
             //
-            //         while (parser->current.type == TOKEN_WHITESPACE || parser->current.type == TOKEN_TAB) {
+            //         while (parser->current.type == TOKEN_WHITESPACE ||
+            //         parser->current.type == TOKEN_TAB) {
             //             parser_advance(parser);
             //         }
             //
@@ -693,7 +668,7 @@ static int expression_create_operand (Parser *parser, const struct token *token,
             expression = ast_expression_create_id(symbol);
             break;
         }
-        
+
         default:
             return 2;
     }
@@ -706,21 +681,22 @@ static int expression_create_operand (Parser *parser, const struct token *token,
     return 0;
 }
 
-static int expression_reduce_paren (ExpressionStack *stack, size_t marker_idx, size_t handle_len)
-{
+static int expression_reduce_paren(ExpressionStack* stack, size_t marker_idx,
+                                   size_t handle_len) {
     if (handle_len != 2 && handle_len != 3) {
         return 2;
     }
 
-    ExpressionStackItem *open = &stack->items[marker_idx + 1];
-    ExpressionStackItem *close = &stack->items[stack->count - 1];
+    ExpressionStackItem* open = &stack->items[marker_idx + 1];
+    ExpressionStackItem* close = &stack->items[stack->count - 1];
 
     if (open->kind != EXPR_ITEM_TERMINAL || open->terminal != PREC_OPEN_PAREN ||
-        close->kind != EXPR_ITEM_TERMINAL || close->terminal != PREC_CLOSE_PAREN) {
+        close->kind != EXPR_ITEM_TERMINAL ||
+        close->terminal != PREC_CLOSE_PAREN) {
         return 2;
     }
 
-    ASTExpression *expression;
+    ASTExpression* expression;
 
     if (handle_len == 2) {
         expression = ast_expression_create_unit();
@@ -728,7 +704,7 @@ static int expression_reduce_paren (ExpressionStack *stack, size_t marker_idx, s
             return 99;
         }
     } else {
-        ExpressionStackItem *inner = &stack->items[marker_idx + 2];
+        ExpressionStackItem* inner = &stack->items[marker_idx + 2];
 
         if (inner->kind != EXPR_ITEM_EXPRESSION) {
             return 2;
@@ -743,28 +719,32 @@ static int expression_reduce_paren (ExpressionStack *stack, size_t marker_idx, s
 
     size_t old_count = stack->count;
 
-    stack->items[marker_idx] = (ExpressionStackItem)
-    {.kind = EXPR_ITEM_EXPRESSION, .terminal = PREC_TERMINAL_COUNT, .expression = expression};
+    stack->items[marker_idx] =
+        (ExpressionStackItem){.kind = EXPR_ITEM_EXPRESSION,
+                              .terminal = PREC_TERMINAL_COUNT,
+                              .expression = expression};
 
     for (size_t i = marker_idx + 1; i < old_count; i++) {
-        stack->items[i] = (ExpressionStackItem)
-        {.kind = EXPR_ITEM_MARKER, .terminal = PREC_TERMINAL_COUNT, .expression = NULL};
+        stack->items[i] = (ExpressionStackItem){.kind = EXPR_ITEM_MARKER,
+                                                .terminal = PREC_TERMINAL_COUNT,
+                                                .expression = NULL};
     }
 
     stack->count = marker_idx + 1;
     return 0;
 }
 
-static int expression_reduce_unary (ExpressionStack *stack, size_t marker_idx, size_t handle_len)
-{
+static int expression_reduce_unary(ExpressionStack* stack, size_t marker_idx,
+                                   size_t handle_len) {
     if (handle_len != 2) {
         return 2;
     }
 
-    ExpressionStackItem *operator_item = &stack->items[marker_idx + 1];
-    ExpressionStackItem *operand = &stack->items[marker_idx + 2];
+    ExpressionStackItem* operator_item = &stack->items[marker_idx + 1];
+    ExpressionStackItem* operand = &stack->items[marker_idx + 2];
 
-    if (operator_item->kind != EXPR_ITEM_TERMINAL || operator_item->terminal != PREC_NEGATE ||
+    if (operator_item->kind != EXPR_ITEM_TERMINAL ||
+        operator_item->terminal != PREC_NEGATE ||
         operand->kind != EXPR_ITEM_EXPRESSION) {
         return 2;
     }
@@ -773,27 +753,30 @@ static int expression_reduce_unary (ExpressionStack *stack, size_t marker_idx, s
         return 99;
     }
 
-    ASTExpression *parent = ast_expression_create_unary(AST_OP_NEGATE, operand->expression);
+    ASTExpression* parent =
+        ast_expression_create_unary(AST_OP_NEGATE, operand->expression);
     if (parent == NULL) {
         return 99;
     }
 
     size_t old_count = stack->count;
 
-    stack->items[marker_idx] = (ExpressionStackItem)
-    {.kind = EXPR_ITEM_EXPRESSION, .terminal = PREC_TERMINAL_COUNT, .expression = parent};
+    stack->items[marker_idx] =
+        (ExpressionStackItem){.kind = EXPR_ITEM_EXPRESSION,
+                              .terminal = PREC_TERMINAL_COUNT,
+                              .expression = parent};
 
     for (size_t i = marker_idx + 1; i < old_count; i++) {
-        stack->items[i] = (ExpressionStackItem)
-        {.kind = EXPR_ITEM_MARKER, .terminal = PREC_TERMINAL_COUNT, .expression = NULL};
+        stack->items[i] = (ExpressionStackItem){.kind = EXPR_ITEM_MARKER,
+                                                .terminal = PREC_TERMINAL_COUNT,
+                                                .expression = NULL};
     }
 
     stack->count = marker_idx + 1;
     return 0;
 }
 
-static int expression_reduce (ExpressionStack *stack)
-{
+static int expression_reduce(ExpressionStack* stack) {
     size_t marker_idx = stack->count;
     bool found_marker = false;
 
@@ -816,12 +799,14 @@ static int expression_reduce (ExpressionStack *stack)
         return expression_reduce_operand(stack);
     }
 
-    if (handle_len >= 2 && stack->items[marker_idx + 1].kind == EXPR_ITEM_TERMINAL &&
+    if (handle_len >= 2 &&
+        stack->items[marker_idx + 1].kind == EXPR_ITEM_TERMINAL &&
         stack->items[marker_idx + 1].terminal == PREC_OPEN_PAREN) {
         return expression_reduce_paren(stack, marker_idx, handle_len);
     }
 
-    if (handle_len >= 2 && stack->items[marker_idx + 1].kind == EXPR_ITEM_TERMINAL &&
+    if (handle_len >= 2 &&
+        stack->items[marker_idx + 1].kind == EXPR_ITEM_TERMINAL &&
         stack->items[marker_idx + 1].terminal == PREC_NEGATE) {
         return expression_reduce_unary(stack, marker_idx, handle_len);
     }
@@ -830,11 +815,12 @@ static int expression_reduce (ExpressionStack *stack)
         return 2;
     }
 
-    ExpressionStackItem *left = &stack->items[marker_idx + 1];
-    ExpressionStackItem *operator_item = &stack->items[marker_idx + 2];
-    ExpressionStackItem *right = &stack->items[marker_idx + 3];
+    ExpressionStackItem* left = &stack->items[marker_idx + 1];
+    ExpressionStackItem* operator_item = &stack->items[marker_idx + 2];
+    ExpressionStackItem* right = &stack->items[marker_idx + 3];
 
-    if (left->kind != EXPR_ITEM_EXPRESSION || operator_item->kind != EXPR_ITEM_TERMINAL ||
+    if (left->kind != EXPR_ITEM_EXPRESSION ||
+        operator_item->kind != EXPR_ITEM_TERMINAL ||
         right->kind != EXPR_ITEM_EXPRESSION) {
         return 2;
     }
@@ -873,7 +859,7 @@ static int expression_reduce (ExpressionStack *stack)
         case PREC_GREATER:
             op = AST_OP_GREATER;
             break;
-        
+
         case PREC_GREATER_EQUAL:
             op = AST_OP_GREATER_EQUAL;
             break;
@@ -881,7 +867,7 @@ static int expression_reduce (ExpressionStack *stack)
         case PREC_EQUAL:
             op = AST_OP_EQUAL;
             break;
-        
+
         case PREC_NOT_EQUAL:
             op = AST_OP_NOT_EQUAL;
             break;
@@ -890,25 +876,23 @@ static int expression_reduce (ExpressionStack *stack)
             return 2;
     }
 
-    ASTExpression *parent = ast_expression_create_binary(op, left->expression, right->expression);
+    ASTExpression* parent =
+        ast_expression_create_binary(op, left->expression, right->expression);
     if (parent == NULL) {
         return 99;
     }
 
     size_t old_count = stack->count;
 
-    stack->items[marker_idx] = (ExpressionStackItem) {
-        .kind = EXPR_ITEM_EXPRESSION,
-        .terminal = PREC_TERMINAL_COUNT,
-        .expression = parent
-    };
+    stack->items[marker_idx] =
+        (ExpressionStackItem){.kind = EXPR_ITEM_EXPRESSION,
+                              .terminal = PREC_TERMINAL_COUNT,
+                              .expression = parent};
 
     for (size_t i = marker_idx + 1; i < old_count; i++) {
-        stack->items[i] = (ExpressionStackItem) {
-            .kind = EXPR_ITEM_MARKER,
-            .terminal = PREC_TERMINAL_COUNT,
-            .expression = NULL
-        };
+        stack->items[i] = (ExpressionStackItem){.kind = EXPR_ITEM_MARKER,
+                                                .terminal = PREC_TERMINAL_COUNT,
+                                                .expression = NULL};
     }
 
     stack->count = marker_idx + 1;
@@ -916,8 +900,8 @@ static int expression_reduce (ExpressionStack *stack)
     return 0;
 }
 
-int expression_parse_from_first (Parser *parser, ASTExpression *first, ASTExpression **out_expression)
-{
+int expression_parse_from_first(Parser* parser, ASTExpression* first,
+                                ASTExpression** out_expression) {
     *out_expression = NULL;
 
     ExpressionStack stack;
@@ -931,7 +915,9 @@ int expression_parse_from_first (Parser *parser, ASTExpression *first, ASTExpres
     size_t paren_depth = 0;
 
     if (first != NULL) {
-        ExpressionStackItem item = {.kind = EXPR_ITEM_EXPRESSION, .terminal = PREC_TERMINAL_COUNT, .expression = first};
+        ExpressionStackItem item = {.kind = EXPR_ITEM_EXPRESSION,
+                                    .terminal = PREC_TERMINAL_COUNT,
+                                    .expression = first};
 
         result = expression_stack_push(&stack, item);
         if (result != 0) {
@@ -944,7 +930,8 @@ int expression_parse_from_first (Parser *parser, ASTExpression *first, ASTExpres
     }
 
     while (true) {
-        while (parser->current.type == TOKEN_WHITESPACE || parser->current.type == TOKEN_TAB) {
+        while (parser->current.type == TOKEN_WHITESPACE ||
+               parser->current.type == TOKEN_TAB) {
             parser_advance(parser);
         }
 
@@ -956,11 +943,11 @@ int expression_parse_from_first (Parser *parser, ASTExpression *first, ASTExpres
                 result = 2;
                 break;
             }
-            
+
             input_terminal = PREC_END;
         } else {
-
-            if (!expression_token_to_terminal(parser->current.type, expect_operand, &input_terminal)) {
+            if (!expression_token_to_terminal(
+                    parser->current.type, expect_operand, &input_terminal)) {
                 result = 2;
                 break;
             }
@@ -972,27 +959,29 @@ int expression_parse_from_first (Parser *parser, ASTExpression *first, ASTExpres
 
             if (expect_operand) {
                 bool empty_pair =
-                    input_terminal == PREC_CLOSE_PAREN &&
-                    stack.count > 0 &&
+                    input_terminal == PREC_CLOSE_PAREN && stack.count > 0 &&
                     stack.items[stack.count - 1].kind == EXPR_ITEM_TERMINAL &&
                     stack.items[stack.count - 1].terminal == PREC_OPEN_PAREN;
-                
-                if (input_terminal != PREC_OPERAND && input_terminal != PREC_OPEN_PAREN &&
+
+                if (input_terminal != PREC_OPERAND &&
+                    input_terminal != PREC_OPEN_PAREN &&
                     input_terminal != PREC_NEGATE && !empty_pair) {
                     result = 2;
                     break;
                 }
             } else {
-                if (input_terminal == PREC_OPERAND || input_terminal == PREC_OPEN_PAREN) {
+                if (input_terminal == PREC_OPERAND ||
+                    input_terminal == PREC_OPEN_PAREN) {
                     result = 2;
                     break;
                 }
             }
         }
 
-        if (at_end && stack.count == 2 && stack.items[0].kind == EXPR_ITEM_TERMINAL &&
-            stack.items[0].terminal == PREC_END && stack.items[1].kind == EXPR_ITEM_EXPRESSION) {
-            
+        if (at_end && stack.count == 2 &&
+            stack.items[0].kind == EXPR_ITEM_TERMINAL &&
+            stack.items[0].terminal == PREC_END &&
+            stack.items[1].kind == EXPR_ITEM_EXPRESSION) {
             if (stack.items[1].expression == NULL) {
                 result = 99;
                 break;
@@ -1013,7 +1002,8 @@ int expression_parse_from_first (Parser *parser, ASTExpression *first, ASTExpres
         }
 
         PrecedenceTerminal stack_terminal = stack.items[terminal_idx].terminal;
-        PrecedenceRelation relation = precedence_table[stack_terminal][input_terminal];
+        PrecedenceRelation relation =
+            precedence_table[stack_terminal][input_terminal];
 
         if (relation == PREC_REL_GREATER) {
             result = expression_reduce(&stack);
@@ -1035,10 +1025,13 @@ int expression_parse_from_first (Parser *parser, ASTExpression *first, ASTExpres
             break;
         }
 
-        ExpressionStackItem item = {.kind = EXPR_ITEM_TERMINAL, .terminal = input_terminal, .expression = NULL};
+        ExpressionStackItem item = {.kind = EXPR_ITEM_TERMINAL,
+                                    .terminal = input_terminal,
+                                    .expression = NULL};
 
         if (input_terminal == PREC_OPERAND) {
-            result = expression_create_operand(parser, &parser->current, &item.expression);
+            result = expression_create_operand(parser, &parser->current,
+                                               &item.expression);
             if (result != 0) {
                 break;
             }
@@ -1070,30 +1063,31 @@ int expression_parse_from_first (Parser *parser, ASTExpression *first, ASTExpres
 
         parser_advance(parser);
     }
-    
+
     expression_stack_clear(&stack);
     return result;
 }
 
-int expression_parse (Parser *parser, ASTExpression **out_expression) {
+int expression_parse(Parser* parser, ASTExpression** out_expression) {
     return expression_parse_from_first(parser, NULL, out_expression);
 }
 
-int expression_parse_term (Parser *parser, ASTExpression **out_expression)
-{
+int expression_parse_term(Parser* parser, ASTExpression** out_expression) {
     *out_expression = NULL;
     bool negative = false;
-    ASTExpression *operand = NULL;
+    ASTExpression* operand = NULL;
 
     if (parser->current.type == TOKEN_MINUS) {
         negative = true;
         parser_advance(parser);
 
-        while (parser->current.type == TOKEN_WHITESPACE || parser->current.type == TOKEN_TAB) {
+        while (parser->current.type == TOKEN_WHITESPACE ||
+               parser->current.type == TOKEN_TAB) {
             parser_advance(parser);
         }
 
-        if (parser->current.type != TOKEN_INT_LITERAL && parser->current.type != TOKEN_DOUBLE_LITERAL) {
+        if (parser->current.type != TOKEN_INT_LITERAL &&
+            parser->current.type != TOKEN_DOUBLE_LITERAL) {
             return 2;
         }
     }
@@ -1101,7 +1095,8 @@ int expression_parse_term (Parser *parser, ASTExpression **out_expression)
     if (!negative && parser->current.type == TOKEN_OPEN_BRACKET) {
         parser_advance(parser);
 
-        while (parser->current.type == TOKEN_WHITESPACE || parser->current.type == TOKEN_TAB) {
+        while (parser->current.type == TOKEN_WHITESPACE ||
+               parser->current.type == TOKEN_TAB) {
             parser_advance(parser);
         }
 
@@ -1137,7 +1132,8 @@ int expression_parse_term (Parser *parser, ASTExpression **out_expression)
     parser_advance(parser);
 
     if (negative) {
-        ASTExpression *unary = ast_expression_create_unary(AST_OP_NEGATE, operand);
+        ASTExpression* unary =
+            ast_expression_create_unary(AST_OP_NEGATE, operand);
         if (unary == NULL) {
             ast_expression_destroy(operand);
             return 99;
