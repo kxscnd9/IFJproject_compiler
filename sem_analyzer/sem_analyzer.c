@@ -2,6 +2,7 @@
  * @file    sem_analyzer.c
  * @author  Kristian Duzek <xduzekk00>
  * @date    Created : 15.11.2026
+ * 			Last modified : 23.11.2026
  * @brief   Implementation of the semantic analyzer
  */
 
@@ -28,6 +29,7 @@ int semantic_analyze(ASTProgram* program) {
     // Analyze each function in the program
     for (size_t i = 0; i < program->function_count; ++i) {
         ASTFunction* function = &program->functions[i];
+
         if (function == NULL || function->body == NULL) {
             return 99;
         }

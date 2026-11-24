@@ -2,6 +2,7 @@
  * @file    sem_analyzer.h
  * @author  Kristian Duzek <xduzekk00>
  * @date    Created : 15.11.2026
+ *          Last modified : 23.11.2026
  * @brief   Header file for the semantic analyzer
  */
 
