@@ -145,23 +145,95 @@ struct keyword {
     enum token_types token;
 };
 
+/**
+ * @brief Validates indentation at the beginning of a physical line.
+ *
+ * Continuation lines inside parentheses must be more indented than the start
+ * of the logical line. Outside parentheses, the current indentation becomes
+ * the indentation of the new logical line.
+ *
+ * @param scanner Scanner whose indentation state is checked.
+ * @param token Current token used for reporting errors.
+ */
+static void scanner_check_line_start(struct scanner* scanner,
+                                     struct token* token);
+
+/**
+ * @brief Initializes the scanner state for a new input stream.
+ * @param scanner Scanner instance to initialize.
+ * @param input Input stream from which characters are read.
+ */
 void init_scanner(struct scanner* scanner, FILE* input);
+/**
+ * @brief Initializes a token and allocates its initial value buffer.
+ * @param token Token to initialize.
+ */
 void init_token(struct token* token);
+/**
+ * @brief Sets a token type for tokens without a textual value.
+ * @param token Token to update.
+ * @param type Token type to assign.
+ */
 void set_token_null(struct token* token, enum token_types type);
+/**
+ * @brief Converts a token type to a printable name.
+ * @param type Token type to convert.
+ * @return Constant string containing the token name.
+ */
 const char* token_type_to_string(enum token_types type);
+/**
+ * @brief Reads one character from the scanner input stream.
+ * @param scanner Scanner whose input stream is read.
+ * @return Read character or EOF.
+ */
 int get_next_char(struct scanner* scanner);
+/**
+ * @brief Checks whether a token contains a reserved keyword.
+ * @param token Token containing an identifier candidate.
+ * @return true if the token is a keyword, otherwise false.
+ */
 bool is_keyword(struct token* token);
-void unget_char(struct scanner* scanner,
-                int c);  // Push a character back to the input stream
-void print_token_info(struct token* token);  // Print the token value
-struct token get_next_token(
-    struct scanner* scanner);  // Get the next token from the input stream
-bool scanner_isdone(struct scanner* scanner);  // Check if the scanner has
-                                               // reached the end of the input
-int append_char(struct token* token,
-                char c);               // Append a character to the token value
-void free_token(struct token* token);  // Free the memory allocated for a token
-void error(const char* message, struct token* token,
-           int code);  // Handle internal errors
+/**
+ * @brief Pushes one character back to the scanner input stream.
+ * @param scanner Scanner whose input stream is used.
+ * @param c Character to push back.
+ */
+void unget_char(struct scanner* scanner, int c);
+/**
+ * @brief Prints a token type and its textual value for debugging.
+ * @param token Token to print.
+ */
+void print_token_info(struct token* token);
+/**
+ * @brief Reads and returns the next token from the input stream.
+ * @param scanner Scanner instance containing the current lexer state.
+ * @return Next token from the input stream.
+ */
+struct token get_next_token(struct scanner* scanner);
+/**
+ * @brief Tests whether the scanner reached its terminal state.
+ * @param scanner Scanner instance to inspect.
+ * @return true if no more tokens can be read, otherwise false.
+ */
+bool scanner_isdone(struct scanner* scanner);
+/**
+ * @brief Appends one character to a token value.
+ * @param token Token whose value is extended.
+ * @param c Character to append.
+ * @return 0 on success; allocation failures terminate through error().
+ */
+int append_char(struct token* token, char c);
+/**
+ * @brief Releases memory owned by a token value.
+ * @param token Token whose allocated value is released.
+ */
+void free_token(struct token* token);
+/**
+ * @brief Reports a scanner error and terminates the program.
+ * @param message Error message to print.
+ * @param token Token whose allocated value must be released.
+ * @param code Process exit code.
+ */
+void error(const char* message, struct token* token, int code);
 
 #endif
