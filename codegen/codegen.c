@@ -209,10 +209,11 @@ void codegen_emit_binary_op(Instruction instruction, FILE* output_file) {
         case Op_Mul:
             printf("MUL ");
             break;
-        // TODO (Filip Nyahay, 19-11-2026):
-        // there is div and idiv fix needed
-        case Op_Div:
+        case Op_Idiv:
             printf("IDIV ");
+            break;
+        case Op_Div:
+            printf("DIV ");
             break;
         case Op_Gt:
             printf("GT ");
@@ -244,10 +245,36 @@ void codegen_emit_binary_op(Instruction instruction, FILE* output_file) {
     }
 }
 
+void codegen_emit_unary_op(Instruction instruction, FILE* output_file) {
+    ifj_assert(instruction.opcode == Opcode_Unary);
+
+    switch (instruction.binary_operation) {
+        case Op_Add:
+            printf("ADD ");
+            break;
+        case Op_Sub:
+            printf("SUB ");
+            break;
+        default:
+            UNREACHABLE();
+            exit(99);
+    }
+
+    // TODO (Filip Nyahay, 24-11-2026):
+    // Right now can only do real unary operations on int
+    // need to handle IR type tracking
+    printf("%s %s %s\n", emit_target_symbol(instruction.result, LF), "int@0",
+           emit_target_symbol(instruction.arg1, LF));
+}
+
 void codegen_emit(Instruction instruction, FILE* output_file) {
     switch (instruction.opcode) {
         case Opcode_Binary:
             codegen_emit_binary_op(instruction, output_file);
+            break;
+
+        case Opcode_Unary:
+            codegen_emit_unary_op(instruction, output_file);
             break;
 
         case Opcode_Copy:

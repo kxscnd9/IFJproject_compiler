@@ -98,6 +98,14 @@ Instruction instruction_binary(Address result, BinaryOperation op, Address arg1,
                          .arg2 = arg2};
 }
 
+Instruction instruction_unary(Address result, BinaryOperation op,
+                              Address arg1) {
+    return (Instruction){.result = result,
+                         .opcode = Opcode_Unary,
+                         .binary_operation = op,
+                         .arg1 = arg1};
+}
+
 Instruction instruction_copy(Address dest, Address source) {
     return (Instruction){.result = dest, .opcode = Opcode_Copy, .arg1 = source};
 }
@@ -140,8 +148,8 @@ Instruction instruction_return(Address value) {
 }
 
 static const char* ir_op_to_str[] = {
-    [Op_Add] = "+", [Op_Sub] = "-", [Op_Mul] = "*", [Op_Div] = "/",
-    [Op_Gt] = ">",  [Op_Lt] = "<",  [Op_Eq] = "==",
+    [Op_Add] = "+",  [Op_Sub] = "-", [Op_Mul] = "*", [Op_Div] = "/",
+    [Op_Idiv] = "/", [Op_Gt] = ">",  [Op_Lt] = "<",  [Op_Eq] = "==",
 };
 
 void instruction_print(Instruction instruction) {

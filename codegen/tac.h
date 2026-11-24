@@ -78,7 +78,7 @@ void address_print(Address address);
 typedef enum Opcode {
     Opcode_None = 0,
     Opcode_Binary,
-    // Opcode_Unary,
+    Opcode_Unary,
     Opcode_Copy,
     Opcode_Label,
     Opcode_Uncond_Jmp,
@@ -93,6 +93,7 @@ typedef enum BinaryOperation {
     Op_Add,
     Op_Sub,
     Op_Mul,
+    Op_Idiv,
     Op_Div,
     Op_Gt,
     Op_Gte,
@@ -112,6 +113,9 @@ typedef struct Instruction {
 
 Instruction instruction_binary(Address result, BinaryOperation op, Address arg1,
                                Address arg2);
+// NOTE (Filip Nyahay, 24-11-2026): BinaryOperation enum name
+// is kind of misleading, since its also used for unary operation
+Instruction instruction_unary(Address result, BinaryOperation op, Address arg1);
 Instruction instruction_copy(Address dest, Address source);
 Instruction instruction_label(Address lbl);
 Instruction instruction_uncond_jmp(Address lbl);

@@ -149,13 +149,18 @@ void ir_add_instruction(IR* ir, Instruction ist) {
 Address ast_expression_to_ir(ASTExpression* ast_expr, IR* ir);
 void ast_block_to_ir(ASTBlock* ast_block, IR* ir);
 
-const BinaryOperation ast_expr_op_to_ir_op[] = {
-    [AST_OP_ADD] = Op_Add,      [AST_OP_SUBTRACT] = Op_Sub,
-    [AST_OP_MULTIPLY] = Op_Mul, [AST_OP_DIVIDE] = Op_Div,
-    [AST_OP_LESS] = Op_Lt,      [AST_OP_LESS_EQUAL] = Op_Gte,
-    [AST_OP_GREATER] = Op_Gt,   [AST_OP_GREATER_EQUAL] = Op_Lte,
-    [AST_OP_EQUAL] = Op_Eq,     [AST_OP_NOT_EQUAL] = Op_Not_Eq,
-    [AST_OP_NEGATE] = Op_Not};
+const BinaryOperation ast_expr_op_to_ir_op[] = {[AST_OP_ADD] = Op_Add,
+                                                [AST_OP_SUBTRACT] = Op_Sub,
+                                                [AST_OP_MULTIPLY] = Op_Mul,
+                                                [AST_OP_DIVIDE] = Op_Div,
+                                                [AST_OP_LESS] = Op_Lt,
+                                                [AST_OP_LESS_EQUAL] = Op_Gte,
+                                                [AST_OP_GREATER] = Op_Gt,
+                                                [AST_OP_GREATER_EQUAL] = Op_Lte,
+                                                [AST_OP_EQUAL] = Op_Eq,
+                                                [AST_OP_NOT_EQUAL] = Op_Not_Eq,
+                                                // Negate is a unary sub
+                                                [AST_OP_NEGATE] = Op_Sub};
 
 static Address ast_expression_binary_to_ir(ASTExpression* ast_expr, IR* ir) {
     ifj_assert(ast_expr->type == AST_EXPR_BINARY);
@@ -204,6 +209,19 @@ static Address ast_expression_compound_relop_to_ir(ASTExpression* ast_expr,
     return relop_eq_res;
 }
 
+static Address ast_expression_unary_to_ir(ASTExpression* ast_expr, IR* ir) {
+    ifj_assert(ast_expr->type == AST_EXPR_UNARY);
+
+    Address expr = ast_expression_to_ir(ast_expr->data.unary.operand, ir);
+    BinaryOperation op = ast_expr_op_to_ir_op[ast_expr->data.unary.operator];
+    Address res = address_temp(new_temp(ir->ctx));
+
+    Instruction unary_operation = instruction_unary(res, op, expr);
+    ir_add_instruction(ir, unary_operation);
+
+    return res;
+}
+
 Address ast_expression_to_ir(ASTExpression* ast_expr, IR* ir) {
     Address source = {0};
     switch (ast_expr->type) {
@@ -228,8 +246,15 @@ Address ast_expression_to_ir(ASTExpression* ast_expr, IR* ir) {
             break;
 
         case AST_EXPR_UNARY: {
-            debug_println("Not implemented need unary instruction");
-            exit(99);
+            switch (ast_expr->data.unary.operator) {
+                case AST_OP_ADD:
+                case AST_OP_NEGATE:
+                    return ast_expression_unary_to_ir(ast_expr, ir);
+                default:
+                    debug_println("Unary: Unreachable");
+                    printf("ASTOperator: %d\n", ast_expr->data.unary.operator);
+                    exit(99);
+            }
         } break;
 
         case AST_EXPR_BINARY:
@@ -406,7 +431,7 @@ void ast_function_to_ir(ASTFunction* ast_function, IR* ir) {
         // TODO: ir_add_return();
         switch (last.opcode) {
             case Opcode_Binary:
-            // case Opcode_Unary:
+            case Opcode_Unary:
             case Opcode_Copy:
             case Opcode_Funcall:
                 ir_add_instruction(ir, instruction_return(last.result));
@@ -417,6 +442,4 @@ void ast_function_to_ir(ASTFunction* ast_function, IR* ir) {
                 debug_println("not implemented");
         }
     }
-    // TODO: maybe add some optimization
-    // optimize_ir(&fun_ir);
 }
