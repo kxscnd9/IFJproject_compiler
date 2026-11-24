@@ -30,7 +30,7 @@ int semantic_analyze(ASTProgram* program) {
         }
 
         ASTBody* body = function->body;
-        DataType out_type;
+        DataType out_type = T_UNIT;
         int result = analyze_body(body, function, &out_type);
         if (result != 0) {
             return result;
