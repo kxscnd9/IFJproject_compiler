@@ -1458,6 +1458,7 @@ int parser_parse_function(Parser* parser, ASTFunction* out_function) {
         parser_error("Failed to parser function body", result);
     }
 
+    // Solution to language spec. 2.3 return type and return value point 2.
     if (!function.is_main && function.body->kind == AST_BODY_BLOCK) {
         insert_unit_return_after_non_returning_statements(
             function.body->data.block);
