@@ -39,9 +39,16 @@ int semantic_analyze(ASTProgram* program) {
         }
 
         ASTBody* body = function->body;
-        int result = analyze_body(body);
+        DataType out_type;
+        int result = analyze_body(body, function, &out_type);
         if (result != 0) {
             return result;
+        }
+
+        if (!function->has_return_type) {
+            function->symbol->data_type = out_type;
+        } else if (!types_compatible(function->symbol->data_type, out_type)) {
+            return 10;
         }
     }
     return 0;
@@ -58,8 +65,9 @@ int semantic_analyze(ASTProgram* program) {
  * @return 0 when the statement is valid, otherwise the relevant semantic
  *         error code or 99 for an invalid AST.
  */
-int analyze_statement(const ASTStatement* stmt) {
-    if (stmt == NULL) {
+int analyze_statement(const ASTStatement* stmt, ASTFunction* current_function,
+                      DataType* out_type) {
+    if (stmt == NULL || current_function == NULL || out_type == NULL) {
         return 99;
     }
 
@@ -78,7 +86,7 @@ int analyze_statement(const ASTStatement* stmt) {
             }
 
             value = stmt->data.assignment.value;
-            result = analyze_value(value, &sem_type);
+            result = analyze_value(value, current_function, &sem_type);
             if (result != 0) {
                 return result;
             }
@@ -91,7 +99,7 @@ int analyze_statement(const ASTStatement* stmt) {
 
         case AST_STMT_VALUE:
             value = stmt->data.value_stmt.value;
-            result = analyze_value(value, &sem_type);
+            result = analyze_value(value, current_function, &sem_type);
             if (result != 0) {
                 return result;
             }
@@ -103,7 +111,7 @@ int analyze_statement(const ASTStatement* stmt) {
             }
 
             value = stmt->data.variable_def.initializer;
-            result = analyze_value(value, &sem_type);
+            result = analyze_value(value, current_function, &sem_type);
             if (result != 0) {
                 return result;
             }
@@ -121,9 +129,23 @@ int analyze_statement(const ASTStatement* stmt) {
         case AST_STMT_RETURN:
             value = stmt->data.return_stmt.value;
             if (value != NULL) {
-                result = analyze_value(value, &sem_type);
+                result = analyze_value(value, current_function, out_type);
+
                 if (result != 0) {
                     return result;
+                }
+
+                if (current_function->symbol->data_type != T_INFERRED &&
+                    !types_compatible(current_function->symbol->data_type,
+                                      *out_type)) {
+                    return 10;  // non-matching return type
+                }
+
+            } else {
+                *out_type = T_UNIT;
+                if (current_function->symbol->data_type != T_INFERRED &&
+                    current_function->symbol->data_type != T_UNIT) {
+                    return 10;
                 }
             }
             break;
@@ -139,13 +161,15 @@ int analyze_statement(const ASTStatement* stmt) {
                 return 6;
             }
 
-            result = analyze_block(stmt->data.if_stmt.then_branch);
+            result = analyze_block(stmt->data.if_stmt.then_branch,
+                                   current_function, out_type);
             if (result != 0) {
                 return result;
             }
 
             if (stmt->data.if_stmt.else_branch != NULL &&
-                (result = analyze_block(stmt->data.if_stmt.else_branch)) != 0) {
+                (result = analyze_block(stmt->data.if_stmt.else_branch,
+                                        current_function, out_type)) != 0) {
                 return result;
             }
             break;
@@ -162,7 +186,8 @@ int analyze_statement(const ASTStatement* stmt) {
                 return 6;
             }
 
-            result = analyze_block(stmt->data.while_stmt.body);
+            result = analyze_block(stmt->data.while_stmt.body, current_function,
+                                   out_type);
             if (result != 0) {
                 return result;
             }
@@ -210,7 +235,8 @@ static bool types_compatible(DataType expected, DataType actual) {
  * @return 0 when the value is valid, otherwise the relevant semantic error
  *         code or 99 for an invalid AST.
  */
-int analyze_value(const ASTValue* value, DataType* out_type) {
+int analyze_value(const ASTValue* value, ASTFunction* current_function,
+                  DataType* out_type) {
     if (value == NULL || out_type == NULL) {
         return 99;
     }
@@ -280,8 +306,9 @@ int analyze_value(const ASTValue* value, DataType* out_type) {
  * @return 0 when the body is valid, otherwise the relevant semantic error
  *         code or 99 for an invalid AST.
  */
-int analyze_body(const ASTBody* body) {
-    if (body == NULL) {
+int analyze_body(const ASTBody* body, ASTFunction* current_function,
+                 DataType* out_type) {
+    if (body == NULL || current_function == NULL || out_type == NULL) {
         return 99;
     }
 
@@ -293,8 +320,7 @@ int analyze_body(const ASTBody* body) {
                 return 99;
             }
 
-            DataType sem_type;
-            int result = analyze_value(value, &sem_type);
+            int result = analyze_value(value, current_function, out_type);
             if (result != 0) {
                 return result;
             }
@@ -307,7 +333,7 @@ int analyze_body(const ASTBody* body) {
                 return 99;
             }
 
-            int result = analyze_block(block);
+            int result = analyze_block(block, current_function, out_type);
             if (result != 0) {
                 return result;
             }
@@ -330,8 +356,9 @@ int analyze_body(const ASTBody* body) {
  * @return 0 when all statements are valid, otherwise the relevant semantic
  *         error code or 99 for an invalid AST.
  */
-int analyze_block(const ASTBlock* block) {
-    if (block == NULL) {
+int analyze_block(const ASTBlock* block, ASTFunction* current_function,
+                  DataType* out_type) {
+    if (block == NULL || out_type == NULL) {
         return 99;
     }
 
@@ -340,7 +367,8 @@ int analyze_block(const ASTBlock* block) {
             return 99;
         }
 
-        int result = analyze_statement(block->statements[i]);
+        int result =
+            analyze_statement(block->statements[i], current_function, out_type);
         if (result != 0) {
             return result;
         }
@@ -469,12 +497,17 @@ static int analyze_expression_type(const ASTExpression* expr,
             }
 
             switch (expr->data.unary.operator) {
-                case AST_OP_NEGATE:
+                case AST_OP_SUBTRACT:
                     if (*out_type != T_INT && *out_type != T_DOUBLE) {
                         return 6;
                     }
                     break;
 
+                case AST_OP_NEGATE:
+                    if (*out_type != T_BOOL) {
+                        return 6;
+                    }
+                    break;
                 default:
                     return 99;
             }
