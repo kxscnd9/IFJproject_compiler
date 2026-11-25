@@ -9,13 +9,14 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// Type of symbol(variable or function)
+// Type of symbol
 typedef enum { S_VAL, S_VAR, S_FUNC, S_PARAM } SymbolType;
-// Type of data (int, float, string, void)
+// Type of data (T_INFERERD = still to be inferred)
 typedef enum { T_ANY = 0, T_INT, T_DOUBLE, T_STRING, T_UNIT, T_INFERRED, T_BOOL } DataType;
 
 typedef struct SymbolData SymbolData;
 
+// Extra data of a function symbol
 typedef struct FunctionSymbolData {
     SymbolData** function_params;
     size_t params_count;
@@ -31,32 +32,25 @@ struct SymbolData {
     FunctionSymbolData function_data;
 };
 
+// Allocate a new symbol, tke key is not copied
 SymbolData* symbol_new(char* key, SymbolType stype, DataType dtype);
 
+// Same as symbol_new, but for S_FUNC
 SymbolData* function_symbol_new(char* key, DataType dtype, FunctionSymbolData data);
 
-// Slot state
-// typedef enum {EMPTY = 0, TAKEN, DELETED } SlotStatus;
-
-// Item in the symbol table
-/* typedef struct {
-    SymbolData data;
-    SlotStatus state;
-} SymTableItem; */
-
-// Symbol table structure
+// Symbol table of one block
 typedef struct SymTable {
     SymbolData **items; // Array of pointers to items
-    size_t size;
-    size_t count;
+    size_t size; // number of slots
+    size_t count; // number of stored symbols
     struct SymTable *parent; // pointer to parent
-    int block_id; // number of the block this table  belongs to
+    int block_id; // number of the block
 } SymTable;
 
 // There are more comments in the code of functions
-// Create a new symbol table with given size
+// Create a new symbol table with given size (default size if 0)
 SymTable *st_create(size_t initial_size);
-// Insert new symbol into the table
+// Insert an allocated symbol, no copy. The tble owns it and key. Returns false on NULL argument or duplicate key in table.
 bool st_insert(SymTable *table, SymbolData *symbol);
 // Search for a symbol by key in this table
 SymbolData *st_search(const SymTable *table, const char *key);
@@ -64,7 +58,7 @@ SymbolData *st_search(const SymTable *table, const char *key);
 bool st_delete(SymTable *table,  const char *key);
 //Free the symbol table and its contents
 void st_destroy(SymTable *table);
-
+// Print all symbols
 void st_dump(SymTable *table);
 
 #endif
