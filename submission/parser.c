@@ -2,8 +2,18 @@
  * @file    parser.c
  * @author  Petr Kolar <xkolarp00>, Filip Nyahay <xnyahaf00>
  * @date    Created : 22.10.2026
- *          Last modified : 3.11.2026
- * @brief   AST construction, syntax analysis implementation
+ *          Last modified : 25.11.2026
+ * @brief   Program AST construction, syntax analysis implementation
+ *
+ * @note    <Petr Kolar> AI usage in parser.*, expression.* and ast.*:
+ *          Worked with ChatGPT, have had it explain to me gaps in
+ *          understanding of the assignment and language spec, ways I could
+ *          proceed in my parser implementation whenever I got stuck,
+ *          give ideas on how to divide my work into individual segments,
+ *          occasionally generating short snippets of code. Also used it
+ *          for debugging and creating test programs / scripts
+ *          for individual parts of the parser, as well as for helping
+ *          make my doxygen comments for functions declared in .h files.
  */
 
 #include "parser.h"
@@ -33,31 +43,7 @@ typedef struct {
     size_t param_count;
 } ParserBuiltin;
 
-// static const ParserBuiltin parser_builtins[] = {
-//     {"print",      T_UNIT   },
-//     {"readLine",   T_STRING },
-//     {"readInt",    T_INT    },
-//     {"readDouble", T_DOUBLE },
-//     {"toStr",      T_STRING },
-//     {"toInt",      T_INT    },
-//     {"strLength",  T_INT    },
-//     {"subStr",     T_STRING },
-//     {"ord",        T_INT    },
-//     {"chr",        T_STRING }
-// };
-
-// static const ParserBuiltin *parser_find_builtin (const char *name)
-// {
-//     size_t count = sizeof parser_builtins / sizeof parser_builtins[0];
-//
-//     for (size_t i = 0; i < count; i++) {
-//         if (strcmp(parser_builtins[i].name, name) == 0) {
-//             return &parser_builtins[i];
-//         }
-//     }
-//
-//     return NULL;
-// }
+// registers built-in function symbols for convenience in codegen
 
 static int parser_register_builtins(SymTable* global_scope) {
     // print
@@ -129,32 +115,6 @@ static int parser_register_builtins(SymTable* global_scope) {
     return 0;
 }
 
-// static int _parser_register_builtins(SymTable *global_scope)
-// {
-//     size_t count = sizeof parser_builtins / sizeof parser_builtins[0];
-//
-//     for (size_t i = 0; i < count; i++) {
-//         // NOTE (Filip Nyahay 16-11-2026):
-//         // due to changes to symtable API this is necessary
-//         // i will quick fix this for issue for the test sumbission
-//         // and will mark all places to change with:
-//
-//         // TODO: use the new symbol creation API
-//
-//         SymbolData* symbol = symbol_new(
-//                 (char*)parser_builtins[i].name,
-//                 S_FUNC,
-//                 parser_builtins[i].return_type
-//         );
-//
-//         if (!st_insert(global_scope, symbol)) {
-//             return 99;
-//         }
-//     }
-//
-//     return 0;
-// }
-
 void parser_advance(Parser* parser) {
     bool first_token = parser->current.type == TOKEN_ANY;
 
@@ -186,6 +146,8 @@ void parser_advance(Parser* parser) {
     }
 }
 
+// initializes parser state and reads the first token
+
 static void parser_init(Parser* parser, struct scanner* scanner,
                         ScopeTable* scopes) {
     parser->scanner = scanner;
@@ -199,58 +161,8 @@ static void parser_init(Parser* parser, struct scanner* scanner,
     parser_advance(parser);
 }
 
-// int parser_resolve_variable (ScopeTable *scopes, const char *name,
-// ASTSymbolRef *out_ref)
-// {
-//     if (out_ref == NULL) {
-//         return 99;
-//     }
-//
-//     *out_ref = (ASTSymbolRef) {0};
-//
-//     if (scopes == NULL || scopes->stack == NULL || name == NULL) {
-//         return 99;
-//     }
-//
-//     SymbolData *symbol = scope_table_is_declared(scopes, name);
-//     if (symbol == NULL) {
-//         return 3;
-//     }
-//
-//     switch (symbol->sym_type) {
-//         case S_VAR:
-//         case S_VAL:
-//         case S_PARAM:
-//             break;
-//
-//         case S_FUNC:
-//             return 6;
-//
-//         default:
-//             return 99;
-//     }
-//
-//     SymTable *declaring_scope = scopes->stack;
-//
-//     while (declaring_scope->parent != NULL) {
-//         SymbolData *from_parent = st_search(declaring_scope->parent, name);
-//         if (from_parent != symbol) {
-//             break;
-//         }
-//
-//         declaring_scope = declaring_scope->parent;
-//     }
-//
-//     out_ref->symbol = symbol;
-//     out_ref->declaring_scope = declaring_scope;
-//
-//     return 0;
-// }
+// finds an already declared function symbol or creates one in the global scope
 
-// NOTE (Filip Nyahay, 17-11-2026):
-// Since we are no using builtins any more in the sense of this function
-// we need to match the name for the name of a builtin
-// to not redeclare for example print
 static int parser_get_function_symbol(Parser* parser, const char* name,
                                       SymbolData** out_symbol) {
     if (parser == NULL || parser->scopes == NULL ||
@@ -295,12 +207,16 @@ static int parser_expect(Parser* parser, enum token_types expected) {
     return 0;
 }
 
+// skips whitespace and tab tokens without consuming line boundaries
+
 static void parser_skip_whitespace(Parser* parser) {
     while (parser->current.type == TOKEN_WHITESPACE ||
            parser->current.type == TOKEN_TAB) {
         parser_advance(parser);
     }
 }
+
+// skips all whitespace, tab, newline and indentation tokens
 
 static void parser_skip_layout(Parser* parser) {
     while (parser->current.type == TOKEN_WHITESPACE ||
@@ -311,7 +227,8 @@ static void parser_skip_layout(Parser* parser) {
     }
 }
 
-// check for whether identifier name matches expected text
+// checks whether an identifier's name matches a specific text
+// only called in prologue parsing to check for "ifj26"
 
 static int parser_expect_identifier(Parser* parser, const char* expected_text) {
     if (parser->current.type != TOKEN_ID) {
@@ -334,7 +251,7 @@ static int parser_expect_identifier(Parser* parser, const char* expected_text) {
     return 0;
 }
 
-// prologue parsing
+// parses ifj26 prologue - mandatory in every program
 
 static int parser_parse_prologue_content(Parser* parser) {
     int result = parser_expect(parser, TOKEN_IMPORT);
@@ -376,8 +293,6 @@ static int parser_parse_prologue_content(Parser* parser) {
     return 0;
 }
 
-// type parsing
-
 static int parser_parse_type(Parser* parser, DataType* out_type) {
     DataType parsed_type;
 
@@ -404,7 +319,7 @@ static int parser_parse_type(Parser* parser, DataType* out_type) {
     return 0;
 }
 
-// optional return type parsing
+// parses an optional colon symbol followed by a function return type
 
 static int parser_parse_return_type_opt(Parser* parser, ASTFunction* function) {
     function->has_return_type = false;
@@ -431,7 +346,7 @@ static int parser_parse_return_type_opt(Parser* parser, ASTFunction* function) {
     return 0;
 }
 
-// identifier work - saving id name
+// copies the current ID text and consumes the token
 
 static int parser_take_identifier(Parser* parser, char** out_name) {
     *out_name = NULL;
@@ -460,6 +375,8 @@ static int parser_take_identifier(Parser* parser, char** out_name) {
     return 0;
 }
 
+// skips layout symbols inside a parenthesized space (param / arg list)
+
 static int parser_skip_paren_space(Parser* parser, bool* out_had_newline) {
     *out_had_newline = false;
 
@@ -486,7 +403,7 @@ static int parser_skip_paren_space(Parser* parser, bool* out_had_newline) {
     }
 }
 
-// single parameter parsing
+// parses one typed parameter and declares in the current scope
 
 static int parser_parse_parameter(Parser* parser, const ASTFunction* function,
                                   SymbolData** out_param) {
@@ -538,8 +455,6 @@ static int parser_parse_parameter(Parser* parser, const ASTFunction* function,
     return 0;
 }
 
-// whole param list parsing
-
 static int parser_parse_param_list(Parser* parser, ASTFunction* function) {
     bool had_newline;
     int result = parser_skip_paren_space(parser, &had_newline);
@@ -551,12 +466,6 @@ static int parser_parse_param_list(Parser* parser, ASTFunction* function) {
     if (parser->current.type == TOKEN_CLOSE_BRACKET) {
         return 0;
     }
-
-    // NOTE (Filip Nyahay, 17-11-2026):
-    // Reallocating every call is diabolical
-    // please refactor this ;-;
-
-    // should be fixed now
 
     size_t capacity = 0;
 
@@ -632,8 +541,6 @@ static int parser_parse_param_list(Parser* parser, ASTFunction* function) {
     }
 }
 
-// function header parsing
-
 static int parser_parse_function_header(Parser* parser,
                                         ASTFunction* out_function) {
     ASTFunction function;
@@ -693,6 +600,9 @@ static int parser_parse_function_header(Parser* parser,
     return 0;
 }
 
+// parses an optional main annotation preceding a function
+// must appear only once within a set program
+
 static int parser_parse_main_annotation_opt(Parser* parser, bool* out_is_main) {
     *out_is_main = false;
 
@@ -725,6 +635,8 @@ static int parser_parse_main_annotation_opt(Parser* parser, bool* out_is_main) {
 
     return 0;
 }
+
+// parses a function call and its argument list
 
 static int parser_parse_call(Parser* parser, SymbolData* function,
                              ASTCall** out_call) {
@@ -801,6 +713,8 @@ static int parser_parse_call(Parser* parser, SymbolData* function,
     }
 }
 
+// parses a value (func call / expression) which is preceded by an identifier
+
 static int parser_parse_value_after_id(Parser* parser, const char* name,
                                        ASTValue** out_value) {
     *out_value = NULL;
@@ -857,6 +771,8 @@ static int parser_parse_value_after_id(Parser* parser, const char* name,
     return 0;
 }
 
+// parses a value not preceded by an identifier
+
 static int parser_parse_value(Parser* parser, ASTValue** out_value) {
     *out_value = NULL;
     parser_skip_whitespace(parser);
@@ -888,6 +804,8 @@ static int parser_parse_value(Parser* parser, ASTValue** out_value) {
     *out_value = value;
     return 0;
 }
+
+// parses a var / val declaration, requires an initializer
 
 static int parser_parse_variable_def(Parser* parser,
                                      ASTStatement** out_statement) {
@@ -963,6 +881,8 @@ static int parser_parse_variable_def(Parser* parser,
     return 0;
 }
 
+// checks whetehr the current token represents a stmt boundary
+
 static bool parser_at_stmt_end(const Parser* parser) {
     return parser->current.type == TOKEN_NEWLINE ||
            parser->current.type == TOKEN_INDENTATION ||
@@ -970,8 +890,12 @@ static bool parser_at_stmt_end(const Parser* parser) {
            parser->current.type == TOKEN_EOF;
 }
 
+// pre-declaration - needed for if and while parsing
+
 static int parser_parse_block(Parser* parser, size_t header_indent,
                               bool create_scope, ASTBlock** out_block);
+
+// parses a while condition followed by a mandatory do with an indented body
 
 static int parser_parse_while(Parser* parser, ASTStatement** out_statement) {
     *out_statement = NULL;
@@ -1010,6 +934,9 @@ static int parser_parse_while(Parser* parser, ASTStatement** out_statement) {
     *out_statement = statement;
     return 0;
 }
+
+// parses an if stmt with mandatory then / else blocks, again with accurately
+// indented bodies
 
 static int parser_parse_if(Parser* parser, ASTStatement** out_statement) {
     *out_statement = NULL;
@@ -1069,6 +996,8 @@ static int parser_parse_if(Parser* parser, ASTStatement** out_statement) {
     *out_statement = statement;
     return 0;
 }
+
+// parses a declaration / assignment / return / value / if / while stmts
 
 static int parser_parse_stmt(Parser* parser, ASTStatement** out_statement) {
     *out_statement = NULL;
@@ -1174,6 +1103,8 @@ static int parser_parse_stmt(Parser* parser, ASTStatement** out_statement) {
     return 0;
 }
 
+// parses a non-empty indented statement block
+
 static int parser_parse_block(Parser* parser, size_t header_indent,
                               bool create_scope, ASTBlock** out_block) {
     *out_block = NULL;
@@ -1277,6 +1208,8 @@ static int parser_parse_block(Parser* parser, size_t header_indent,
     return 0;
 }
 
+// parses a single-line function body
+
 static int parser_parse_oneline_body(Parser* parser, ASTValue** out_value) {
     *out_value = NULL;
     ASTValue* value = NULL;
@@ -1299,6 +1232,8 @@ static int parser_parse_oneline_body(Parser* parser, ASTValue** out_value) {
     *out_value = value;
     return 0;
 }
+
+// parses a function body as either a one-line value or indented block
 
 static int parser_parse_body(Parser* parser, size_t header_indent,
                              ASTBody** out_body) {

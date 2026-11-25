@@ -2,7 +2,7 @@
  * @file    expression.c
  * @author  Petr Kolar <xkolarp00>
  * @date    Created : 3.11.2026
- *          Last modified : 13.11.2026
+ *          Last modified : 24.11.2026
  * @brief   implementation - expression parser
  */
 
@@ -13,6 +13,8 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+
+// all precedence terminal types
 
 typedef enum {
     PREC_PLUS,
@@ -44,6 +46,39 @@ typedef enum {
     PREC_REL_EQUAL,
     PREC_REL_GREATER
 } PrecedenceRelation;
+
+/*
+ *  precedence table visualization
+ *  rows: topmost stack terminal, columns: current input terminal
+ *
+ *  ┍━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┒
+ *  ┃     ┃ +   -   *   /   <   <=  >   >=  ==  !=  NEG (   )  OPE END ┃
+ *  ┣━━━━━╋━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┫
+ *  ┃   + ┃ >   >   <   <   >   >   >   >   >   >   <   <   >   <   >  ┃
+ *  ┃   - ┃ >   >   <   <   >   >   >   >   >   >   <   <   >   <   >  ┃
+ *  ┃   * ┃ >   >   >   >   >   >   >   >   >   >   <   <   >   <   >  ┃
+ *  ┃   / ┃ >   >   >   >   >   >   >   >   >   >   <   <   >   <   >  ┃
+ *  ┃   < ┃ <   <   <   <   -   -   -   -   -   -   <   <   >   <   >  ┃
+ *  ┃  <= ┃ <   <   <   <   -   -   -   -   -   -   <   <   >   <   >  ┃
+ *  ┃   > ┃ <   <   <   <   -   -   -   -   -   -   <   <   >   <   >  ┃
+ *  ┃  >= ┃ <   <   <   <   -   -   -   -   -   -   <   <   >   <   >  ┃
+ *  ┃  == ┃ <   <   <   <   -   -   -   -   -   -   <   <   >   <   >  ┃
+ *  ┃  != ┃ <   <   <   <   -   -   -   -   -   -   <   <   >   <   >  ┃
+ *  ┃ NEG ┃ >   >   >   >   >   >   >   >   >   >   <   <   >   <   >  ┃
+ *  ┃   ( ┃ <   <   <   <   <   <   <   <   <   <   <   <   =   <   -  ┃
+ *  ┃   ) ┃ >   >   >   >   >   >   >   >   >   >   -   -   >   -   >  ┃
+ *  ┃ OPE ┃ >   >   >   >   >   >   >   >   >   >   -   -   >   -   >  ┃
+ *  ┃ END ┃ <   <   <   <   <   <   <   <   <   <   <   <   -   <   -  ┃
+ *  ┕━━━━━┷━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┙
+ *  <   insert a handle marker, shift the input terminal
+ *  =   shift the input terminal without inserting a marker
+ *  >   reduce the current handle without consuming input
+ *  -   represents an invalid relation
+ *
+ *  NEG = unary minus
+ *  OPE = operand
+ *  END = expression boundary
+ */
 
 static const PrecedenceRelation
     precedence_table[PREC_TERMINAL_COUNT][PREC_TERMINAL_COUNT] = {
@@ -317,6 +352,10 @@ static void expression_stack_init(ExpressionStack* stack) {
     stack->capacity = 0;
 }
 
+// pushes an item onto the expression stack
+// no pop function - item from the top is removed simply with
+// stack->count--;
+
 static int expression_stack_push(ExpressionStack* stack,
                                  ExpressionStackItem item) {
     if (stack->count == stack->capacity) {
@@ -351,6 +390,8 @@ static int expression_stack_push(ExpressionStack* stack,
     return 0;
 }
 
+// initializes stack with the end marker terminal pushed
+
 static int expression_stack_start(ExpressionStack* stack) {
     expression_stack_init(stack);
 
@@ -368,6 +409,9 @@ static void expression_stack_clear(ExpressionStack* stack) {
     expression_stack_init(stack);
 }
 
+// finds the topmost terminal in the stack, skips markers && reduced expressions
+// returns terminal's index if found
+
 static bool expression_stack_top_terminal(const ExpressionStack* stack,
                                           size_t* out_index) {
     size_t i = stack->count;
@@ -382,6 +426,9 @@ static bool expression_stack_top_terminal(const ExpressionStack* stack,
 
     return false;
 }
+
+// inserts a reduction marker right after the topmost terminal
+// shifts following items for order preservation
 
 static int expression_stack_insert_marker(ExpressionStack* stack) {
     size_t terminal_idx;
@@ -478,6 +525,8 @@ static bool expression_token_to_terminal(enum token_types token_type,
     }
 }
 
+// reduces a marked operand terminal to an expression stack item
+
 static int expression_reduce_operand(ExpressionStack* stack) {
     if (stack->count < 2) {
         return 2;
@@ -513,6 +562,8 @@ static int expression_reduce_operand(ExpressionStack* stack) {
     stack->count--;
     return 0;
 }
+
+// converts an integer literal token into an expression
 
 static int expression_create_int_operand(const struct token* token,
                                          ASTExpression** out_expression) {
@@ -560,6 +611,8 @@ static int expression_create_int_operand(const struct token* token,
     return 0;
 }
 
+// tests whether a token terminates expression parsing
+
 static bool expression_is_end(enum token_types token_type) {
     switch (token_type) {
         case TOKEN_NEWLINE:
@@ -573,6 +626,9 @@ static bool expression_is_end(enum token_types token_type) {
             return false;
     }
 }
+
+// copies a double literal into a form suitable for strtod
+// removes potential underscores and suffixes
 
 static char* expression_normalize_double(const char* text) {
     size_t len = strlen(text);
@@ -597,6 +653,8 @@ static char* expression_normalize_double(const char* text) {
     copy[written] = '\0';
     return copy;
 }
+
+// creates an operand AST from a literal / identifier token
 
 static int expression_create_operand(Parser* parser, const struct token* token,
                                      ASTExpression** out_expression) {
@@ -636,35 +694,6 @@ static int expression_create_operand(Parser* parser, const struct token* token,
         case TOKEN_ID: {
             SymbolData* symbol =
                 scope_table_is_declared(parser->scopes, token->value);
-
-            // TODO (Filip Nyahay, 19-11-2026): semnatic check !!!!!!
-
-            // NOTE (Filip Nyahay, 17-11-2026):
-            // Due to changes in symbol management in the parser
-            // there might be wrong error codes being returned
-            // need to test and check output
-
-            // int result = parser_resolve_variable(parser->scopes,
-            // token->value, &reference); if (result != 0) {
-            //     if (result == 3 || result == 6) {
-            //         parser_advance(parser);
-            //
-            //         while (parser->current.type == TOKEN_WHITESPACE ||
-            //         parser->current.type == TOKEN_TAB) {
-            //             parser_advance(parser);
-            //         }
-            //
-            //         if (parser->current.type == TOKEN_OPEN_BRACKET) {
-            //             return 2;
-            //         }
-            //
-            //         if (parser->current.type == TOKEN_ERR) {
-            //             return 1;
-            //         }
-            //     }
-            //     return result;
-            // }
-
             expression = ast_expression_create_id(symbol);
             break;
         }
@@ -681,8 +710,14 @@ static int expression_create_operand(Parser* parser, const struct token* token,
     return 0;
 }
 
+// reduces an expression inside parentheses or an empty pair
+
 static int expression_reduce_paren(ExpressionStack* stack, size_t marker_idx,
                                    size_t handle_len) {
+    // marker_idx points to the marker preceding the reduction handle
+    // handle_len counts stack items after it, so valid is either ( *nothing* )
+    // or ( E )
+
     if (handle_len != 2 && handle_len != 3) {
         return 2;
     }
@@ -719,6 +754,8 @@ static int expression_reduce_paren(ExpressionStack* stack, size_t marker_idx,
 
     size_t old_count = stack->count;
 
+    // replaces marker with the reduced expression and nulls the following items
+
     stack->items[marker_idx] =
         (ExpressionStackItem){.kind = EXPR_ITEM_EXPRESSION,
                               .terminal = PREC_TERMINAL_COUNT,
@@ -734,8 +771,13 @@ static int expression_reduce_paren(ExpressionStack* stack, size_t marker_idx,
     return 0;
 }
 
+// reduces an unary minus and its operand to a unary AST expression
+
 static int expression_reduce_unary(ExpressionStack* stack, size_t marker_idx,
                                    size_t handle_len) {
+    // handled section must contain 2 items - unary minus followed by an
+    // expression
+
     if (handle_len != 2) {
         return 2;
     }
@@ -753,6 +795,8 @@ static int expression_reduce_unary(ExpressionStack* stack, size_t marker_idx,
         return 99;
     }
 
+    // new unary node will take ownership of the existing operand AST
+
     ASTExpression* parent =
         ast_expression_create_unary(AST_OP_NEGATE, operand->expression);
     if (parent == NULL) {
@@ -760,6 +804,9 @@ static int expression_reduce_unary(ExpressionStack* stack, size_t marker_idx,
     }
 
     size_t old_count = stack->count;
+
+    // again replaces marker with the reduced expression and again
+    // nulls following items
 
     stack->items[marker_idx] =
         (ExpressionStackItem){.kind = EXPR_ITEM_EXPRESSION,
@@ -776,9 +823,13 @@ static int expression_reduce_unary(ExpressionStack* stack, size_t marker_idx,
     return 0;
 }
 
+// reduces the section following the most recent stack marker
+
 static int expression_reduce(ExpressionStack* stack) {
     size_t marker_idx = stack->count;
     bool found_marker = false;
+
+    // find the nearest marker from the top of the stack
 
     while (marker_idx > 0) {
         marker_idx--;
@@ -792,6 +843,9 @@ static int expression_reduce(ExpressionStack* stack) {
     if (!found_marker) {
         return 2;
     }
+
+    // handled section will span from the marker index all the way to the
+    // topmost item
 
     size_t handle_len = stack->count - marker_idx - 1;
 
@@ -810,6 +864,9 @@ static int expression_reduce(ExpressionStack* stack) {
         stack->items[marker_idx + 1].terminal == PREC_NEGATE) {
         return expression_reduce_unary(stack, marker_idx, handle_len);
     }
+
+    // the remaining supported format is E *operator* E - 3 items forming a
+    // binary operation
 
     if (handle_len != 3) {
         return 2;
@@ -876,6 +933,8 @@ static int expression_reduce(ExpressionStack* stack) {
             return 2;
     }
 
+    // parent takes ownership of both operand subtrees
+
     ASTExpression* parent =
         ast_expression_create_binary(op, left->expression, right->expression);
     if (parent == NULL) {
@@ -911,7 +970,12 @@ int expression_parse_from_first(Parser* parser, ASTExpression* first,
         return result;
     }
 
+    // distinguishes operator from operand positions
+
     bool expect_operand = true;
+
+    // counts unmatched opening parentheses consumed by this function instance
+
     size_t paren_depth = 0;
 
     if (first != NULL) {
@@ -939,10 +1003,15 @@ int expression_parse_from_first(Parser* parser, ASTExpression* first,
         PrecedenceTerminal input_terminal;
 
         if (at_end) {
+            // marks an incomplete expression or unmatched parentheses
+
             if (expect_operand || paren_depth != 0) {
                 result = 2;
                 break;
             }
+
+            // uses an end terminal, will not consume the current token, leaves
+            // it to the main parser
 
             input_terminal = PREC_END;
         } else {
@@ -952,12 +1021,17 @@ int expression_parse_from_first(Parser* parser, ASTExpression* first,
                 break;
             }
 
+            // will reject a closing parenthesis with no opening one to match
+
             if (input_terminal == PREC_CLOSE_PAREN && paren_depth == 0) {
                 result = 2;
                 break;
             }
 
             if (expect_operand) {
+                // allows a closing parenthesis where an operand is expected
+                // only in case of the Unit literal ()
+
                 bool empty_pair =
                     input_terminal == PREC_CLOSE_PAREN && stack.count > 0 &&
                     stack.items[stack.count - 1].kind == EXPR_ITEM_TERMINAL &&
@@ -970,6 +1044,9 @@ int expression_parse_from_first(Parser* parser, ASTExpression* first,
                     break;
                 }
             } else {
+                // an operand following directly by another operand or opening
+                // parenthesis is not allowed
+
                 if (input_terminal == PREC_OPERAND ||
                     input_terminal == PREC_OPEN_PAREN) {
                     result = 2;
@@ -977,6 +1054,9 @@ int expression_parse_from_first(Parser* parser, ASTExpression* first,
                 }
             }
         }
+
+        // finished expression analysis accepted only when there is no remaining
+        // input and stack contains exactly $ E
 
         if (at_end && stack.count == 2 &&
             stack.items[0].kind == EXPR_ITEM_TERMINAL &&
@@ -987,6 +1067,8 @@ int expression_parse_from_first(Parser* parser, ASTExpression* first,
                 break;
             }
 
+            // pass resulting AST to caller
+
             *out_expression = stack.items[1].expression;
             stack.items[1].expression = NULL;
 
@@ -995,6 +1077,9 @@ int expression_parse_from_first(Parser* parser, ASTExpression* first,
         }
 
         size_t terminal_idx;
+
+        // precedence is compared against the topmost terminal, skipping reduced
+        // expressions
 
         if (!expression_stack_top_terminal(&stack, &terminal_idx)) {
             result = 99;
@@ -1005,12 +1090,18 @@ int expression_parse_from_first(Parser* parser, ASTExpression* first,
         PrecedenceRelation relation =
             precedence_table[stack_terminal][input_terminal];
 
+        // if current input token has higher precedence, reduce; same token
+        // might trigger several reductions
+
         if (relation == PREC_REL_GREATER) {
             result = expression_reduce(&stack);
 
             if (result != 0) {
                 break;
             }
+
+            // will not immediately advance input, checks current token against
+            // updated stack
 
             continue;
         }
@@ -1051,6 +1142,8 @@ int expression_parse_from_first(Parser* parser, ASTExpression* first,
             break;
         }
 
+        // update the expected token category and nesting depth
+
         if (input_terminal == PREC_OPEN_PAREN) {
             paren_depth++;
             expect_operand = true;
@@ -1069,6 +1162,8 @@ int expression_parse_from_first(Parser* parser, ASTExpression* first,
 }
 
 int expression_parse(Parser* parser, ASTExpression** out_expression) {
+    // starts an ordinary expression parsing without a pre-parsed first operand
+
     return expression_parse_from_first(parser, NULL, out_expression);
 }
 
@@ -1076,6 +1171,8 @@ int expression_parse_term(Parser* parser, ASTExpression** out_expression) {
     *out_expression = NULL;
     bool negative = false;
     ASTExpression* operand = NULL;
+
+    // unary minus is allowed only before a numeric literal
 
     if (parser->current.type == TOKEN_MINUS) {
         negative = true;
@@ -1091,6 +1188,8 @@ int expression_parse_term(Parser* parser, ASTExpression** out_expression) {
             return 2;
         }
     }
+
+    // parentheses only allowed as the unit literal ()
 
     if (!negative && parser->current.type == TOKEN_OPEN_BRACKET) {
         parser_advance(parser);
@@ -1113,6 +1212,9 @@ int expression_parse_term(Parser* parser, ASTExpression** out_expression) {
         *out_expression = operand;
         return 0;
     }
+
+    // parse a single identifier or literal, binary operators are not a part of
+    // a term
 
     switch (parser->current.type) {
         case TOKEN_ID:

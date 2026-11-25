@@ -2,7 +2,7 @@
  * @file    ast.c
  * @author  Petr Kolar <xkolarp00>
  * @date    Created : 20.10.2026
- *          Last modified : 3.11.2026
+ *          Last modified : 24.11.2026
  * @brief   AST node creation and destruction
  */
 
@@ -72,6 +72,9 @@ static char* ast_copy_text(const char* text) {
     memcpy(copy, text, length + 1);
     return copy;
 }
+
+// ensures that an array (eg. param count in function AST, function count in
+// program AST) has room for an additional item
 
 static void* ast_reserve_space(void* items, size_t count, size_t* capacity,
                                size_t item_size) {
@@ -149,7 +152,7 @@ ASTExpression* ast_expression_create_unary(ASTOperator op,
     }
 
     expression->type = AST_EXPR_UNARY;
-    expression->data.unary.operator = op;
+    expression->data.unary.operator= op;
     expression->data.unary.operand = operand;
 
     return expression;
@@ -163,7 +166,7 @@ ASTExpression* ast_expression_create_binary(ASTOperator op, ASTExpression* left,
     }
 
     expression->type = AST_EXPR_BINARY;
-    expression->data.binary.operator = op;
+    expression->data.binary.operator= op;
     expression->data.binary.left = left;
     expression->data.binary.right = right;
 
@@ -520,18 +523,10 @@ int ast_program_append_function(ASTProgram* program, ASTFunction* function) {
         }
     }
 
-    if (program->function_count == SIZE_MAX) {
-        return 99;
-    }
+    ASTFunction* new_functions = ast_reserve_space(
+        program->functions, program->function_count,
+        &program->function_capacity, sizeof *program->functions);
 
-    size_t new_count = program->function_count + 1;
-
-    if (new_count > SIZE_MAX / sizeof *program->functions) {
-        return 99;
-    }
-
-    ASTFunction* new_functions =
-        realloc(program->functions, new_count * sizeof *program->functions);
     if (new_functions == NULL) {
         return 99;
     }
