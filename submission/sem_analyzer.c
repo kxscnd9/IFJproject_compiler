@@ -8,16 +8,7 @@
 
 #include "sem_analyzer.h"
 
-/**
- * @brief Performs semantic analysis of all functions in a program.
- *
- * Each function body is checked for valid expressions, statements and
- * type relationships.
- *
- * @param program AST representation of the whole program.
- * @return 0 when the program is semantically valid, otherwise the relevant
- *         semantic error code or 99 for an invalid AST.
- */
+
 int semantic_analyze(ASTProgram* program) {
     if (program == NULL) {
         return 99;
@@ -39,27 +30,25 @@ int semantic_analyze(ASTProgram* program) {
         }
 
         ASTBody* body = function->body;
-        int result = analyze_body(body);
+        DataType out_type;
+        int result = analyze_body(body, function, &out_type);
         if (result != 0) {
             return result;
+        }
+
+        if (!function->has_return_type) {
+            function->symbol->data_type = out_type;
+        } else if (!types_compatible(function->symbol->data_type, out_type)) {
+            return 10;
         }
     }
     return 0;
 }
 
-/**
- * @brief Checks one statement and all expressions used by that statement.
- *
- * The function validates assignments, variable definitions, return values,
- * conditions and nested blocks. It also performs type inference for variables
- * declared with T_INFERRED.
- *
- * @param stmt Statement to analyze.
- * @return 0 when the statement is valid, otherwise the relevant semantic
- *         error code or 99 for an invalid AST.
- */
-int analyze_statement(const ASTStatement* stmt) {
-    if (stmt == NULL) {
+
+int analyze_statement(const ASTStatement* stmt, ASTFunction* current_function,
+                      DataType* out_type) {
+    if (stmt == NULL || current_function == NULL || out_type == NULL) {
         return 99;
     }
 
@@ -78,7 +67,7 @@ int analyze_statement(const ASTStatement* stmt) {
             }
 
             value = stmt->data.assignment.value;
-            result = analyze_value(value, &sem_type);
+            result = analyze_value(value, current_function, &sem_type);
             if (result != 0) {
                 return result;
             }
@@ -91,7 +80,7 @@ int analyze_statement(const ASTStatement* stmt) {
 
         case AST_STMT_VALUE:
             value = stmt->data.value_stmt.value;
-            result = analyze_value(value, &sem_type);
+            result = analyze_value(value, current_function, &sem_type);
             if (result != 0) {
                 return result;
             }
@@ -103,7 +92,7 @@ int analyze_statement(const ASTStatement* stmt) {
             }
 
             value = stmt->data.variable_def.initializer;
-            result = analyze_value(value, &sem_type);
+            result = analyze_value(value, current_function, &sem_type);
             if (result != 0) {
                 return result;
             }
@@ -121,9 +110,23 @@ int analyze_statement(const ASTStatement* stmt) {
         case AST_STMT_RETURN:
             value = stmt->data.return_stmt.value;
             if (value != NULL) {
-                result = analyze_value(value, &sem_type);
+                result = analyze_value(value, current_function, out_type);
+
                 if (result != 0) {
                     return result;
+                }
+
+                if (current_function->symbol->data_type != T_INFERRED &&
+                    !types_compatible(current_function->symbol->data_type,
+                                      *out_type)) {
+                    return 10;  // non-matching return type
+                }
+
+            } else {
+                *out_type = T_UNIT;
+                if (current_function->symbol->data_type != T_INFERRED &&
+                    current_function->symbol->data_type != T_UNIT) {
+                    return 10;
                 }
             }
             break;
@@ -139,13 +142,15 @@ int analyze_statement(const ASTStatement* stmt) {
                 return 6;
             }
 
-            result = analyze_block(stmt->data.if_stmt.then_branch);
+            result = analyze_block(stmt->data.if_stmt.then_branch,
+                                   current_function, out_type);
             if (result != 0) {
                 return result;
             }
 
             if (stmt->data.if_stmt.else_branch != NULL &&
-                (result = analyze_block(stmt->data.if_stmt.else_branch)) != 0) {
+                (result = analyze_block(stmt->data.if_stmt.else_branch,
+                                        current_function, out_type)) != 0) {
                 return result;
             }
             break;
@@ -162,7 +167,8 @@ int analyze_statement(const ASTStatement* stmt) {
                 return 6;
             }
 
-            result = analyze_block(stmt->data.while_stmt.body);
+            result = analyze_block(stmt->data.while_stmt.body, current_function,
+                                   out_type);
             if (result != 0) {
                 return result;
             }
@@ -176,17 +182,7 @@ int analyze_statement(const ASTStatement* stmt) {
     return 0;
 }
 
-/**
- * @brief Tests whether a value of one type can be used where another is
- * expected.
- *
- * Exact type matches are accepted. An integer can additionally be used where
- * a double is expected; unknown and unresolved inferred types are rejected.
- *
- * @param expected Type required by the context.
- * @param actual Type of the analyzed value.
- * @return true when the types are compatible, otherwise false.
- */
+
 static bool types_compatible(DataType expected, DataType actual) {
     if (expected == T_INFERRED || actual == T_INFERRED) {
         return false;
@@ -199,18 +195,9 @@ static bool types_compatible(DataType expected, DataType actual) {
     return expected == T_DOUBLE && actual == T_INT;
 }
 
-/**
- * @brief Determines the semantic type of an AST value and analyzes it.
- *
- * Values can contain either an expression or a function call. For calls, the
- * function symbol, argument count and argument types are checked as well.
- *
- * @param value Value to analyze.
- * @param out_type Destination for the resulting type.
- * @return 0 when the value is valid, otherwise the relevant semantic error
- *         code or 99 for an invalid AST.
- */
-int analyze_value(const ASTValue* value, DataType* out_type) {
+
+int analyze_value(const ASTValue* value, ASTFunction* current_function,
+                  DataType* out_type) {
     if (value == NULL || out_type == NULL) {
         return 99;
     }
@@ -270,18 +257,10 @@ int analyze_value(const ASTValue* value, DataType* out_type) {
     return 99;
 }
 
-/**
- * @brief Analyzes a function body represented by an AST body node.
- *
- * A body may contain one value or a block of statements. The corresponding
- * nested analyzer is called according to the body kind.
- *
- * @param body Function body to analyze.
- * @return 0 when the body is valid, otherwise the relevant semantic error
- *         code or 99 for an invalid AST.
- */
-int analyze_body(const ASTBody* body) {
-    if (body == NULL) {
+
+int analyze_body(const ASTBody* body, ASTFunction* current_function,
+                 DataType* out_type) {
+    if (body == NULL || current_function == NULL || out_type == NULL) {
         return 99;
     }
 
@@ -293,8 +272,7 @@ int analyze_body(const ASTBody* body) {
                 return 99;
             }
 
-            DataType sem_type;
-            int result = analyze_value(value, &sem_type);
+            int result = analyze_value(value, current_function, out_type);
             if (result != 0) {
                 return result;
             }
@@ -307,7 +285,7 @@ int analyze_body(const ASTBody* body) {
                 return 99;
             }
 
-            int result = analyze_block(block);
+            int result = analyze_block(block, current_function, out_type);
             if (result != 0) {
                 return result;
             }
@@ -321,17 +299,10 @@ int analyze_body(const ASTBody* body) {
     return 0;
 }
 
-/**
- * @brief Analyzes every statement in a block in source order.
- *
- * The analysis stops at the first missing or invalid statement.
- *
- * @param block Block of statements to analyze.
- * @return 0 when all statements are valid, otherwise the relevant semantic
- *         error code or 99 for an invalid AST.
- */
-int analyze_block(const ASTBlock* block) {
-    if (block == NULL) {
+
+int analyze_block(const ASTBlock* block, ASTFunction* current_function,
+                  DataType* out_type) {
+    if (block == NULL || out_type == NULL) {
         return 99;
     }
 
@@ -340,7 +311,8 @@ int analyze_block(const ASTBlock* block) {
             return 99;
         }
 
-        int result = analyze_statement(block->statements[i]);
+        int result =
+            analyze_statement(block->statements[i], current_function, out_type);
         if (result != 0) {
             return result;
         }
@@ -349,39 +321,18 @@ int analyze_block(const ASTBlock* block) {
     return 0;
 }
 
-/**
- * @brief Checks whether a data type is numeric.
- *
- * @param type Type to test.
- * @return true for integer and double types, otherwise false.
- */
+
 static bool is_numeric_type(DataType type) {
     return type == T_INT || type == T_DOUBLE;
 }
 
-/**
- * @brief Checks whether a data type supports equality comparison.
- *
- * @param type Type to test.
- * @return true when equality and inequality are defined for the type.
- */
+
 static bool is_equality_comparable_type(DataType type) {
     return type == T_INT || type == T_DOUBLE || type == T_STRING ||
            type == T_BOOL || type == T_UNIT;
 }
 
-/**
- * @brief Checks whether two operand types may be used with an operator.
- *
- * Numeric types are mutually comparable. Other types must match exactly;
- * equality operators support the listed equality-comparable types, while
- * ordering operators are supported for strings.
- *
- * @param operator Operator that will be applied to the operands.
- * @param left Type of the left operand.
- * @param right Type of the right operand.
- * @return true when the operands are valid for the operator, otherwise false.
- */
+
 static bool are_comparable_types(ASTOperator operator, DataType left,
                                  DataType right) {
     if (is_numeric_type(left) && is_numeric_type(right)) {
@@ -399,18 +350,7 @@ static bool are_comparable_types(ASTOperator operator, DataType left,
     return left == T_STRING;
 }
 
-/**
- * @brief Infers and validates the semantic type of an expression.
- *
- * The function recursively analyzes identifiers, unary expressions and binary
- * expressions, and verifies that every operator is used with valid operand
- * types.
- *
- * @param expr Expression to analyze.
- * @param out_type Destination for the inferred expression type.
- * @return 0 when the expression is valid, otherwise the relevant semantic
- *         error code or 99 for an invalid AST.
- */
+
 static int analyze_expression_type(const ASTExpression* expr,
                                    DataType* out_type) {
     if (expr == NULL || out_type == NULL) {
@@ -469,12 +409,17 @@ static int analyze_expression_type(const ASTExpression* expr,
             }
 
             switch (expr->data.unary.operator) {
-                case AST_OP_NEGATE:
+                case AST_OP_SUBTRACT:
                     if (*out_type != T_INT && *out_type != T_DOUBLE) {
                         return 6;
                     }
                     break;
 
+                case AST_OP_NEGATE:
+                    if (*out_type != T_BOOL) {
+                        return 6;
+                    }
+                    break;
                 default:
                     return 99;
             }

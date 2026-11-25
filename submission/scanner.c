@@ -26,25 +26,12 @@ static const struct keyword keywords[] = {
     {"var", TOKEN_VAR},   {"import", TOKEN_IMPORT}, {"while", TOKEN_WHILE},
     {"Int", TOKEN_INT},   {"return", TOKEN_RETURN}};
 
-/**
- * @brief Reports a scanner error and terminates the program.
- *
- * @param message Error message to print.
- * @param token Token whose allocated value must be released.
- * @param code Process exit code.
- */
 void error(const char* message, struct token* token, int code) {
     fprintf(stderr, "%s\n", message);
     free_token(token);
     exit(code);
 }
 
-/**
- * @brief Initializes the scanner state for a new input stream.
- *
- * @param scanner Scanner instance to initialize.
- * @param input Input stream from which characters are read.
- */
 void init_scanner(struct scanner* scanner, FILE* input) {
     scanner->current_state = STATE_INITIAL_INDENTATION;
     scanner->input = input;
@@ -58,11 +45,6 @@ void init_scanner(struct scanner* scanner, FILE* input) {
     scanner->indentation_has_tab = false;
 }
 
-/**
- * @brief Initializes a token and allocates its initial value buffer.
- *
- * @param token Token to initialize.
- */
 void init_token(struct token* token) {
     token->length = 0;
     token->token_capacity = TOKEN_INITIAL_CAPACITY;
@@ -75,23 +57,11 @@ void init_token(struct token* token) {
     token->type = TOKEN_ANY;
 }
 
-/**
- * @brief Sets a token type for tokens without a textual value.
- *
- * @param token Token to update.
- * @param type Token type to assign.
- */
 void set_token_null(struct token* token, enum token_types type) {
     token->type = type;
     token->value = NULL;
 }
 
-/**
- * @brief Converts a token type to a printable name.
- *
- * @param type Token type to convert.
- * @return Constant string containing the token name.
- */
 const char* token_type_to_string(enum token_types type) {
     switch (type) {
         case TOKEN_DEF:
@@ -193,16 +163,6 @@ const char* token_type_to_string(enum token_types type) {
     }
 }
 
-/**
- * @brief Validates indentation at the beginning of a physical line.
- *
- * Continuation lines inside parentheses must be more indented than the start
- * of the logical line. Outside parentheses, the current indentation becomes
- * the indentation of the new logical line.
- *
- * @param scanner Scanner whose indentation state is checked.
- * @param token Current token used for reporting errors.
- */
 static void scanner_check_line_start(struct scanner* scanner,
                                      struct token* token) {
     if (!scanner->line_start_pending) {
@@ -226,16 +186,6 @@ static void scanner_check_line_start(struct scanner* scanner,
     scanner->line_start_pending = false;
 }
 
-/**
- * @brief Reads and returns the next token from the input stream.
- *
- * Tokenization is implemented as a finite-state machine and handles
- * identifiers, keywords, literals, operators, comments, whitespace and
- * indentation.
- *
- * @param scanner Scanner instance containing the current lexer state.
- * @return Next token from the input stream.
- */
 struct token get_next_token(struct scanner* scanner) {
     struct token token;
     init_token(&token);
@@ -1076,15 +1026,6 @@ struct token get_next_token(struct scanner* scanner) {
     return token;
 }
 
-/**
- * @brief Checks whether a token contains a reserved keyword.
- *
- * If the token value matches a keyword, its allocated text is released and
- * the token is changed to the corresponding keyword type.
- *
- * @param token Token containing an identifier candidate.
- * @return true if the token is a keyword, otherwise false.
- */
 bool is_keyword(struct token* token) {
     for (int i = 0; i < KEY_WORD_COUNT; i++) {
         if (strcmp(token->value, keywords[i].name) == 0) {
@@ -1096,52 +1037,19 @@ bool is_keyword(struct token* token) {
     return false;
 }
 
-/**
- * @brief Tests whether the scanner reached its terminal state.
- *
- * @param scanner Scanner instance to inspect.
- * @return true if no more tokens can be read, otherwise false.
- */
 bool scanner_isdone(struct scanner* scanner) {
     return scanner->current_state == STATE_DONE;
 }
 
-/**
- * @brief Reads one character from the scanner input stream.
- *
- * @param scanner Scanner whose input stream is read.
- * @return Read character or EOF.
- */
 int get_next_char(struct scanner* scanner) { return fgetc(scanner->input); }
 
-/**
- * @brief Pushes one character back to the scanner input stream.
- *
- * @param scanner Scanner whose input stream is used.
- * @param c Character to push back.
- */
 void unget_char(struct scanner* scanner, int c) { ungetc(c, scanner->input); }
 
-/**
- * @brief Prints a token type and its textual value for debugging.
- *
- * @param token Token to print.
- */
 void print_token_info(struct token* token) {
     printf("Token type: %s\n", token_type_to_string(token->type));
     printf("Token value: %s\n", token->value != NULL ? token->value : "NULL");
 }
 
-/**
- * @brief Appends one character to a token value.
- *
- * The value buffer is enlarged when necessary. The token value remains
- * NUL-terminated after every append.
- *
- * @param token Token whose value is extended.
- * @param c Character to append.
- * @return 0 on success; allocation failures terminate through error().
- */
 int append_char(struct token* token, char c) {
     if (token->length + 1 >= token->token_capacity) {
         token->token_capacity *= 2;
@@ -1161,11 +1069,6 @@ int append_char(struct token* token, char c) {
     return 0;
 }
 
-/**
- * @brief Releases memory owned by a token value.
- *
- * @param token Token whose allocated value is released.
- */
 void free_token(struct token* token) {
     if (token->value != NULL) {
         free(token->value);
