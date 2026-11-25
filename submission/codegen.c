@@ -23,7 +23,16 @@ static void generate_builtin_print(FILE* output_file) {
         "PUSHFRAME\n"
         "DEFVAR LF@value_0\n"
         "POPS LF@value_0\n"
+        "DEFVAR LF@_type\n"
+        "DEFVAR LF@_cmp_res\n"
+        "TYPE LF@_type LF@value_0\n"
+        "EQ LF@_cmp_res LF@_type string@nil\n"
+        "JUMPIFEQ __PRINT_NIL LF@_cmp_res bool@true\n"
         "WRITE LF@value_0\n"
+        "JUMP __PRINT_END\n"
+        "LABEL __PRINT_NIL\n"
+        "WRITE string@()\n"
+        "LABEL __PRINT_END\n"
         "POPFRAME\n"
         "RETURN\n"
         "\n";
@@ -31,8 +40,143 @@ static void generate_builtin_print(FILE* output_file) {
     printf("%s", print_fun);
 }
 
+static void generate_builtin_readline(FILE* output_file) {
+    const char* readline_fun =
+        "LABEL $readLine\n"
+        "CREATEFRAME\n"
+        "PUSHFRAME\n"
+        "DEFVAR LF@_return\n"
+        "READ LF@_return string\n"
+        "PUSHS LF@_return\n"
+        "POPFRAME\n"
+        "RETURN\n"
+        "\n";
+
+    printf("%s", readline_fun);
+}
+
+static void generate_builtin_readint(FILE* output_file) {
+    const char* readint_fun =
+        "LABEL $readInt\n"
+        "CREATEFRAME\n"
+        "PUSHFRAME\n"
+        "DEFVAR LF@_return\n"
+        "DEFVAR LF@_type\n"
+        "DEFVAR LF@_cmp_res\n"
+        "READ LF@_return int\n"
+        "TYPE LF@_type LF@_return\n"
+        "EQ LF@_cmp_res LF@_type string@int\n"
+        "JUMPIFEQ __READINT_END LF@_cmp_res bool@true\n"
+        "MOVE LF@_return int@0\n"
+        "LABEL __READINT_END\n"
+        "PUSHS LF@_return\n"
+        "POPFRAME\n"
+        "RETURN\n"
+        "\n";
+
+    printf("%s", readint_fun);
+}
+
+static void generate_builtin_readdouble(FILE* output_file) {
+    const char* readdouble_fun =
+        "LABEL $readDouble\n"
+        "CREATEFRAME\n"
+        "PUSHFRAME\n"
+        "DEFVAR LF@_return\n"
+        "DEFVAR LF@_type\n"
+        "DEFVAR LF@_cmp_res\n"
+        "READ LF@_return float\n"
+        "TYPE LF@_type LF@_return\n"
+        "EQ LF@_cmp_res LF@_type string@float\n"
+        "JUMPIFEQ __READDOUBLE_END LF@_cmp_res bool@true\n"
+        "MOVE LF@_return float@0x0p+0\n"
+        "LABEL __READDOUBLE_END\n"
+        "PUSHS LF@_return\n"
+        "POPFRAME\n"
+        "RETURN\n"
+        "\n";
+
+    printf("%s", readdouble_fun);
+}
+
+static void generate_builtin_to_str(FILE* output_file) {
+    const char* to_str_fun =
+        "LABEL $toStr\n"
+        "CREATEFRAME\n"
+        "PUSHFRAME\n"
+        "DEFVAR LF@_value\n"
+        "POPS LF@_value\n"
+        "DEFVAR LF@_type\n"
+        "DEFVAR LF@_cmp_res\n"
+        "DEFVAR LF@_return\n"
+        "TYPE LF@_type LF@_value\n"
+        "EQ LF@_cmp_res LF@_type string@float\n"
+        "JUMPIFEQ __TO_STR_DOUBLE LF@_cmp_res bool@true\n"
+        "EQ LF@_cmp_res LF@_type string@int\n"
+        "JUMPIFEQ __TO_STR_INT LF@_cmp_res bool@true\n"
+        "EQ LF@_cmp_res LF@_type string@nil\n"
+        "JUMPIFEQ __TO_STR_NIL LF@_cmp_res bool@true\n"
+        "MOVE LF@_return LF@_value\n"
+        "JUMP __TO_STR_END\n"
+        "LABEL __TO_STR_DOUBLE\n"
+        "FLOAT2STR LF@_return LF@_value\n"
+        "JUMP __TO_STR_END\n"
+        "LABEL __TO_STR_INT\n"
+        "INT2STR LF@_return LF@_value\n"
+        "JUMP __TO_STR_END\n"
+        "LABEL __TO_STR_NIL\n"
+        "MOVE LF@_return string@()\n"
+        "LABEL __TO_STR_END\n"
+        "PUSHS LF@_return\n"
+        "POPFRAME\n"
+        "RETURN\n"
+        "\n";
+
+    printf("%s", to_str_fun);
+}
+
+static void generate_builtin_to_int(FILE* output_file) {
+    const char* to_int_fun =
+        "LABEL $toInt\n"
+        "CREATEFRAME\n"
+        "PUSHFRAME\n"
+        "DEFVAR LF@_value\n"
+        "POPS LF@_value\n"
+        "DEFVAR LF@_return\n"
+        "FLOAT2INT LF@_return LF@_value\n"
+        "PUSHS LF@_return\n"
+        "POPFRAME\n"
+        "RETURN\n"
+        "\n";
+
+    printf("%s", to_int_fun);
+}
+
+static void generate_builtin_str_length(FILE* output_file) {
+    const char* str_length_fun =
+        "LABEL $strLength\n"
+        "CREATEFRAME\n"
+        "PUSHFRAME\n"
+        "DEFVAR LF@_value\n"
+        "POPS LF@_value\n"
+        "DEFVAR LF@_return\n"
+        "STRLEN LF@_return LF@_value\n"
+        "PUSHS LF@_return\n"
+        "POPFRAME\n"
+        "RETURN\n"
+        "\n";
+
+    printf("%s", str_length_fun);
+}
+
 void generate_builtins(FILE* output_file) {
     generate_builtin_print(output_file);
+    generate_builtin_readline(output_file);
+    generate_builtin_readint(output_file);
+    generate_builtin_readdouble(output_file);
+    generate_builtin_to_str(output_file);
+    generate_builtin_to_int(output_file);
+    generate_builtin_str_length(output_file);
 }
 
 static const char* emit_target_symbol_name(Address name_address,

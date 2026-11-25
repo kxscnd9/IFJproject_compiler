@@ -1,5 +1,5 @@
 CC = gcc
-CFLAGS = -Wall -Wextra
+CFLAGS = -Wall -Wextra -ggdb -fno-omit-frame-pointer
 TARGET = main
 
 SRCS = main.c \

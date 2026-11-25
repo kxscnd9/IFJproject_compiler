@@ -17,6 +17,7 @@
 
 #include "ast.h"
 #include "expression.h"
+#include "symtable.h"
 
 #define parser_error(msg, code)                     \
     fprintf(stderr, "(%s): %s\n", __func__, (msg)); \
@@ -59,6 +60,7 @@ typedef struct {
 // }
 
 static int parser_register_builtins(SymTable* global_scope) {
+    // print
     SymbolData** print_params = malloc(sizeof(SymbolData*));
     SymbolData* print_value = symbol_new("value", S_PARAM, T_ANY);
     print_params[0] = print_value;
@@ -69,6 +71,61 @@ static int parser_register_builtins(SymTable* global_scope) {
     SymbolData* print_builtin =
         function_symbol_new("print", T_UNIT, print_data);
     st_insert(global_scope, print_builtin);
+
+    // readLine
+    FunctionSymbolData readline_data = {.params_count = 0};
+    SymbolData* readline_bultin =
+        function_symbol_new("readLine", T_STRING, readline_data);
+    st_insert(global_scope, readline_bultin);
+
+    // readInt
+    FunctionSymbolData readint_data = {.params_count = 0};
+    SymbolData* readint_bultin =
+        function_symbol_new("readInt", T_INT, readint_data);
+    st_insert(global_scope, readint_bultin);
+
+    // readDouble
+    FunctionSymbolData readdouble_data = {.params_count = 0};
+    SymbolData* readdouble_bultin =
+        function_symbol_new("readDouble", T_DOUBLE, readdouble_data);
+    st_insert(global_scope, readdouble_bultin);
+
+    // toStr
+    SymbolData** to_str_params = malloc(sizeof(SymbolData*));
+    SymbolData* to_str_value = symbol_new("value", S_PARAM, T_ANY);
+    to_str_params[0] = to_str_value;
+    FunctionSymbolData to_str_data = {
+        .function_params = to_str_params,
+        .params_count = 1,
+    };
+    SymbolData* to_str_builtin =
+        function_symbol_new("toStr", T_STRING, to_str_data);
+    st_insert(global_scope, to_str_builtin);
+
+    // toInt
+    SymbolData** to_int_params = malloc(sizeof(SymbolData*));
+    SymbolData* to_int_value = symbol_new("value", S_PARAM, T_DOUBLE);
+    to_int_params[0] = to_int_value;
+    FunctionSymbolData to_int_data = {
+        .function_params = to_int_params,
+        .params_count = 1,
+    };
+    SymbolData* to_int_builtin =
+        function_symbol_new("toInt", T_INT, to_int_data);
+    st_insert(global_scope, to_int_builtin);
+
+    // strLength
+    SymbolData** str_length_params = malloc(sizeof(SymbolData*));
+    SymbolData* str_length_value = symbol_new("value", S_PARAM, T_STRING);
+    str_length_params[0] = str_length_value;
+    FunctionSymbolData str_length_data = {
+        .function_params = str_length_params,
+        .params_count = 1,
+    };
+    SymbolData* str_length_builtin =
+        function_symbol_new("strLength", T_INT, str_length_data);
+    st_insert(global_scope, str_length_builtin);
+
     return 0;
 }
 
