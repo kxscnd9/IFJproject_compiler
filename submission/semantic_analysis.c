@@ -68,7 +68,27 @@ static struct TypeCheckOps type_table[4][4] = {
         {UNIT_OPS_MASK},  // UNIT UNIT
     }};
 
-bool is_binary_operation_valid(DataType lhs, DataType rhs, ASTOperator op) {
+enum table_type {
+    TT_INT = 0,
+    TT_DOUBLE,
+    TT_STRING,
+    TT_UNIT
+};
+
+
+static enum table_type data_type_to_table_type(DataType type) {
+    assert(type == T_INT || type == T_DOUBLE || type == T_STRING ||
+            type == T_UNIT);
+
+    switch (type) {
+        case T_INT: return TT_INT;
+        case T_DOUBLE: return TT_DOUBLE;
+        case T_STRING: return TT_STRING;
+        case T_UNIT: return TT_UNIT;
+    }
+}
+
+bool is_binary_operation_valid(enum table_type lhs, enum table_type rhs, ASTOperator op) {
     return (type_table[lhs][rhs].ops_mask & OP_BIT(op)) != 0;
 }
 
@@ -79,8 +99,11 @@ static DataType type_check_binary_expression(ASTExpression* expr, int* err) {
     DataType lhs_type = type_check_expression(expr->data.binary.left, err);
     DataType rhs_type = type_check_expression(expr->data.binary.right, err);
 
-    bool valid_type = is_binary_operation_valid(lhs_type, rhs_type,
-                                                expr->data.binary.operator);
+    bool valid_type = is_binary_operation_valid(
+            data_type_to_table_type(lhs_type),
+            data_type_to_table_type(rhs_type),
+            expr->data.binary.operator);
+
     if (valid_type == false) {
         fprintf(stderr, "Binary operation has invalid operand types\n");
         *err = 6;

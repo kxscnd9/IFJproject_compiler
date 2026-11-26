@@ -17,23 +17,28 @@ Address address_name(SymbolData* name_symbol) {
 Address address_int_constant(int32_t int_constant) {
     return (Address){
         .kind = Addr_Constant,
+        .type = T_ANY,
         {.constant.kind = Constant_Int, .constant.as.Int = int_constant}};
 }
 
 Address address_double_constant(double double_constant) {
     return (Address){.kind = Addr_Constant,
+                     .type = T_ANY,
                      {.constant.kind = Constant_Double,
                       .constant.as.Double = double_constant}};
 }
 
 Address address_string_constant(char* string_constant) {
     return (Address){.kind = Addr_Constant,
+                     .type = T_ANY,
                      {.constant.kind = Constant_String,
                       .constant.as.String = string_constant}};
 }
 
 Address address_unit_constant() {
-    return (Address){.kind = Addr_Constant, {.constant.kind = Constant_Unit}};
+    return (Address){.kind = Addr_Constant,
+        .type = T_ANY,
+        {.constant.kind = Constant_Unit}};
 }
 
 Address address_temp(uint64_t temp_number) {

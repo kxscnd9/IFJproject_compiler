@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "ir.h"
+#include "symtable.h"
 #include "tac.h"
 
 #define UNREACHABLE() \
@@ -33,6 +34,7 @@ static void generate_builtin_print(FILE* output_file) {
         "LABEL __PRINT_NIL\n"
         "WRITE string@()\n"
         "LABEL __PRINT_END\n"
+        "PUSHS nil@nil\n"
         "POPFRAME\n"
         "RETURN\n"
         "\n";
@@ -345,7 +347,14 @@ void codegen_emit_binary_op(Instruction instruction, FILE* output_file) {
 
     switch (instruction.binary_operation) {
         case Op_Add:
-            printf("ADD ");
+            // Should be type checked so i can take type
+            // of either lhs or rhs
+            if (instruction.result.type == T_STRING) {
+                printf("CONCAT ");
+            }
+            else {
+                printf("ADD ");
+            }
             break;
         case Op_Sub:
             printf("SUB ");
@@ -404,10 +413,10 @@ void codegen_emit_unary_op(Instruction instruction, FILE* output_file) {
             exit(99);
     }
 
-    // TODO (Filip Nyahay, 24-11-2026):
-    // Right now can only do real unary operations on int
-    // need to handle IR type tracking
-    printf("%s %s %s\n", emit_target_symbol(instruction.result, LF), "int@0",
+    const char* unary_lit = instruction.arg1.type == T_DOUBLE ?
+        "float@0x0p+0" : "int@0";
+
+    printf("%s %s %s\n", emit_target_symbol(instruction.result, LF), unary_lit,
            emit_target_symbol(instruction.arg1, LF));
 }
 
@@ -422,6 +431,7 @@ void codegen_emit(Instruction instruction, FILE* output_file) {
             break;
 
         case Opcode_Copy:
+            // TODO: add INT2DOUBLE for widening conversion
             printf("MOVE %s %s\n", emit_target_symbol(instruction.result, LF),
                    emit_target_symbol(instruction.arg1, LF));
             break;

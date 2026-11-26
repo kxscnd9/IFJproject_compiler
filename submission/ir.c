@@ -168,7 +168,16 @@ static Address ast_expression_binary_to_ir(ASTExpression* ast_expr, IR* ir) {
     Address lhs = ast_expression_to_ir(ast_expr->data.binary.left, ir);
     Address rhs = ast_expression_to_ir(ast_expr->data.binary.right, ir);
     BinaryOperation op = ast_expr_op_to_ir_op[ast_expr->data.binary.operator];
+    if (lhs.type == T_INT && rhs.type == T_INT && op == Op_Div) {
+        op = Op_Idiv;
+    }
     Address res = address_temp(new_temp(ir->ctx));
+    if (lhs.type == T_DOUBLE || rhs.type == T_DOUBLE) {
+        res.type = T_DOUBLE;
+    }
+    else {
+        res.type = lhs.type;
+    }
 
     Instruction binary_operation = instruction_binary(res, op, lhs, rhs);
     ir_add_instruction(ir, binary_operation);
@@ -215,6 +224,7 @@ static Address ast_expression_unary_to_ir(ASTExpression* ast_expr, IR* ir) {
     Address expr = ast_expression_to_ir(ast_expr->data.unary.operand, ir);
     BinaryOperation op = ast_expr_op_to_ir_op[ast_expr->data.unary.operator];
     Address res = address_temp(new_temp(ir->ctx));
+    res.type = expr.type;
 
     Instruction unary_operation = instruction_unary(res, op, expr);
     ir_add_instruction(ir, unary_operation);
@@ -227,22 +237,27 @@ Address ast_expression_to_ir(ASTExpression* ast_expr, IR* ir) {
     switch (ast_expr->type) {
         case AST_EXPR_UNIT:
             source = address_unit_constant();
+            source.type = T_UNIT;
             break;
 
         case AST_EXPR_INT:
             source = address_int_constant(ast_expr->data.int_value);
+            source.type = T_INT;
             break;
 
         case AST_EXPR_DOUBLE:
             source = address_double_constant(ast_expr->data.double_value);
+            source.type = T_DOUBLE;
             break;
 
         case AST_EXPR_STRING:
             source = address_string_constant(ast_expr->data.string_value);
+            source.type = T_STRING;
             break;
 
         case AST_EXPR_ID:
             source = address_name(ast_expr->data.identifier);
+            source.type = ast_expr->data.identifier->data_type;
             break;
 
         case AST_EXPR_UNARY: {
@@ -271,6 +286,7 @@ Address ast_expression_to_ir(ASTExpression* ast_expr, IR* ir) {
             exit(99);
     }
     Address dest = address_temp(new_temp(ir->ctx));
+    dest.type = source.type;
     ir_add_instruction(ir, instruction_copy(dest, source));
     return dest;
 }
@@ -289,6 +305,7 @@ Address ast_call_to_ir(ASTCall* ast_call, IR* ir) {
     Address fun_name = address_name(ast_call->function_symbol);
     Address param_count = address_int_constant(ast_call->arg_count);
     Address res = address_temp(new_temp(ir->ctx));
+    res.type = ast_call->function_symbol->data_type;
 
     ir_add_instruction(ir, instruction_funcall(res, fun_name, param_count));
 

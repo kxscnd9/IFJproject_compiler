@@ -57,6 +57,7 @@ typedef struct AddressConstant {
 
 typedef struct Address {
     AddressKind kind;
+    DataType type;
     union {
         SymbolData* name;
         AddressConstant constant;
