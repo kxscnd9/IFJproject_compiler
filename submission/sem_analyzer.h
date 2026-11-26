@@ -9,7 +9,7 @@
 #ifndef SEM_ANALYZER_H
 #define SEM_ANALYZER_H
 
-#include "../parser/ast/ast.h"
+#include "ast.h"
 
 /**
  * @brief Performs semantic analysis of all functions in a program.
@@ -34,8 +34,9 @@ int semantic_analyze(ASTProgram* program);
  * @return 0 when the statement is valid, otherwise the relevant semantic
  *         error code or 99 for an invalid AST.
  */
-int analyze_statement(const ASTStatement* stmt, ASTFunction* current_function,
-                      DataType* out_type);
+
+// int analyze_statement(const ASTStatement* stmt, ASTFunction*
+// current_function, DataType* out_type);
 
 /**
  * @brief Tests whether a value of one type can be used where another is
@@ -49,7 +50,7 @@ int analyze_statement(const ASTStatement* stmt, ASTFunction* current_function,
  * @return true when the types are compatible, otherwise false.
  */
 static bool types_compatible(DataType expected, DataType actual);
-                      
+
 /**
  * @brief Determines the semantic type of an AST value and analyzes it.
  *
@@ -105,7 +106,6 @@ static bool is_numeric_type(DataType type);
  */
 static bool is_equality_comparable_type(DataType type);
 
-
 /**
  * @brief Checks whether two operand types may be used with an operator.
  *
@@ -120,7 +120,7 @@ static bool is_equality_comparable_type(DataType type);
  */
 static bool are_comparable_types(ASTOperator operator, DataType left,
                                  DataType right);
-                  
+
 /**
  * @brief Infers and validates the semantic type of an expression.
  *
@@ -135,8 +135,9 @@ static bool are_comparable_types(ASTOperator operator, DataType left,
  */
 static int analyze_expression_type(const ASTExpression* expr,
                                    DataType* out_type);
- 
 
 int semantic_main_function_pass(ASTProgram* program);
 
+DataType type_check_expression(ASTExpression* expr, int* err);
+DataType type_check_value(ASTValue* value, int* err);
 #endif

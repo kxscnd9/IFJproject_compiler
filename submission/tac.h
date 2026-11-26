@@ -9,7 +9,7 @@
 
 #include <stdint.h>
 
-#include "../symtable/symtable.h"
+#include "symtable.h"
 
 /**
  * Assert macro for ifj compiler project

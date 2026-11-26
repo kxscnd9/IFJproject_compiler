@@ -453,9 +453,7 @@ void codegen_emit(Instruction instruction, FILE* output_file) {
 
         case Opcode_Funcall:
             printf("CALL $%s\n", instruction.arg1.as.name->key);
-            if (instruction.arg1.as.name->data_type != T_UNIT) {
-                printf("POPS %s\n", emit_target_symbol(instruction.result, LF));
-            }
+            printf("POPS %s\n", emit_target_symbol(instruction.result, LF));
             break;
 
         case Opcode_Param:
@@ -466,6 +464,8 @@ void codegen_emit(Instruction instruction, FILE* output_file) {
             if (instruction.result.kind != Addr_None) {
                 printf("PUSHS %s\n",
                        emit_target_symbol(instruction.result, LF));
+            } else {
+                printf("PUSHS nil@nil\n");
             }
             printf("POPFRAME\n");
             printf("RETURN\n");

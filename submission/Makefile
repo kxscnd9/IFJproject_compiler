@@ -2,6 +2,7 @@ CC = gcc
 CFLAGS = -Wall -Wextra -ggdb -fno-omit-frame-pointer
 TARGET = main
 
+# sem_analyzer.c
 SRCS = main.c \
 	   symtable.c \
 	   scope_table.c \
@@ -11,7 +12,7 @@ SRCS = main.c \
 	   ir.c \
 	   parser.c \
 	   scanner.c \
-	   sem_analyzer.c \
+	   semantic_analysis.c \
 	   tac.c
 
 OBJS = $(SRCS:.c=.o)

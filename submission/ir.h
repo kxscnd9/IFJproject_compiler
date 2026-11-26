@@ -9,8 +9,8 @@
 
 #include <stdint.h>
 
-#include "../parser/ast/ast.h"
-#include "../symtable/symtable.h"
+#include "ast.h"
+#include "symtable.h"
 #include "tac.h"
 
 typedef struct InstructionArray {

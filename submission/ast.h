@@ -10,8 +10,26 @@
 #define AST_H
 
 #include <stddef.h>
+#include <stdlib.h>
 
 #include "symtable.h"
+
+/**
+ * Assert macro for ifj compiler project
+ * used to assert the state of the program
+ * like validity of passed arguments.
+ *
+ * when assertion failes, the macro calls
+ * exit with code 99, meaning internal compiler error
+ *
+ * Defined here so it can be used in other parts of complier now
+ */
+#define ifj_assert(_e, ...)                                           \
+    if (!(_e)) {                                                      \
+        fprintf(stderr, "assertion failed (%s.c): " __VA_ARGS__ "\n", \
+                __func__);                                            \
+        exit(99);                                                     \
+    }
 
 // all supported expression node types
 

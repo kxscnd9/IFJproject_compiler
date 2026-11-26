@@ -11,7 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "../parser/ast/ast.h"
+#include "ast.h"
 #include "tac.h"
 
 #define INIT_INSTRUCTIONS_CAP 64
@@ -420,26 +420,6 @@ void ast_body_to_ir(ASTBody* ast_body, IR* ir) {
     }
 }
 
-static Instruction ir_last_istruction(IR* ir) {
-    return ir->instructions.instructions[ir->instructions.len - 1];
-}
-
 void ast_function_to_ir(ASTFunction* ast_function, IR* ir) {
     ast_body_to_ir(ast_function->body, ir);
-    Instruction last = ir_last_istruction(ir);
-    if (last.opcode != Opcode_Return && ast_function->is_main == false) {
-        // TODO: ir_add_return();
-        switch (last.opcode) {
-            case Opcode_Binary:
-            case Opcode_Unary:
-            case Opcode_Copy:
-            case Opcode_Funcall:
-                ir_add_instruction(ir, instruction_return(last.result));
-                break;
-
-            default:
-                fprintf(stderr, "%d\n", last.opcode);
-                debug_println("not implemented");
-        }
-    }
 }

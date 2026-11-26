@@ -19,7 +19,8 @@ typedef enum {
     T_STRING,
     T_UNIT,
     T_INFERRED,
-    T_BOOL
+    T_BOOL,
+    T_ERROR
 } DataType;
 
 typedef struct SymbolData SymbolData;

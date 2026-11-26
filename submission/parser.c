@@ -1263,7 +1263,19 @@ static int parser_parse_body(Parser* parser, size_t header_indent,
         exit(result);
     }
 
-    ASTBody* body = ast_body_create_value(value);
+    ASTStatement* return_value = ast_stmt_create(AST_STMT_RETURN);
+    if (return_value == NULL) {
+        internal_error("Failed to allocate memory for AST node");
+    }
+    return_value->data.return_stmt.value = value;
+
+    ASTBlock* one_line_block = ast_block_create();
+    if (one_line_block == NULL) {
+        internal_error("Failed to allocate memory for AST node");
+    }
+    ast_block_append_stmt(one_line_block, return_value);
+
+    ASTBody* body = ast_body_create_block(one_line_block);
     if (body == NULL) {
         internal_error("Failed to allocate memory for AST node");
     }
@@ -1410,6 +1422,28 @@ static void change_return_statements(ASTBlock* function_body) {
     }
 }
 
+static void make_implicit_return_explicit(ASTFunction* function) {
+    assert(function->body->kind == AST_BODY_BLOCK && "Necessary for this");
+
+    ASTBlock* function_block = function->body->data.block;
+    ASTStatement* last_statement = get_block_last_statement(function_block);
+    switch (last_statement->kind) {
+        // Expression or call
+        case AST_STMT_VALUE: {
+            ASTValue* value = last_statement->data.value_stmt.value;
+            last_statement->kind = AST_STMT_RETURN;
+            last_statement->data.return_stmt.value = value;
+        } break;
+
+        case AST_STMT_IF:
+            internal_error("Working on it");
+            break;
+
+        default:
+            break;
+    }
+}
+
 int parser_parse_function(Parser* parser, ASTFunction* out_function) {
     if (parser == NULL || out_function == NULL || parser->scopes == NULL ||
         parser->scopes->stack == NULL) {
@@ -1448,6 +1482,10 @@ int parser_parse_function(Parser* parser, ASTFunction* out_function) {
     result = parser_parse_body(parser, header_indent, &function.body);
     if (result != 0) {
         parser_error("Failed to parser function body", result);
+    }
+
+    if (!function.is_main) {
+        make_implicit_return_explicit(&function);
     }
 
     // Solution to language spec. 2.3 return type and return value point 2.

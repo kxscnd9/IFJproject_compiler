@@ -9,7 +9,7 @@
 #include "codegen.h"
 #include "ir.h"
 #include "parser.h"
-#include "sem_analyzer.h"
+#include "semantic_analysis.h"
 
 void print_ir(IR ir) {
     for (size_t i = 0; i < ir.instructions.len; i++) {
@@ -38,7 +38,7 @@ int main(int argc, char** argv) {
         return ok;
     }
 
-    ok = semantic_analyze(ast);
+    ok = type_check_program(ast);
     if (ok != 0) {
         fprintf(stderr, "Semantic analysis failure exiting with %d\n", ok);
         return ok;
