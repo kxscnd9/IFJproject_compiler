@@ -155,8 +155,7 @@ struct keyword {
  * @param scanner Scanner whose indentation state is checked.
  * @param token Current token used for reporting errors.
  */
-static void scanner_check_line_start(struct scanner* scanner,
-                                     struct token* token);
+void scanner_check_line_start(struct scanner* scanner, struct token* token);
 
 /**
  * @brief Initializes the scanner state for a new input stream.

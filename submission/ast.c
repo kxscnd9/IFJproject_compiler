@@ -152,7 +152,7 @@ ASTExpression* ast_expression_create_unary(ASTOperator op,
     }
 
     expression->type = AST_EXPR_UNARY;
-    expression->data.unary.operator= op;
+    expression->data.unary.operator = op;
     expression->data.unary.operand = operand;
 
     return expression;
@@ -166,7 +166,7 @@ ASTExpression* ast_expression_create_binary(ASTOperator op, ASTExpression* left,
     }
 
     expression->type = AST_EXPR_BINARY;
-    expression->data.binary.operator= op;
+    expression->data.binary.operator = op;
     expression->data.binary.left = left;
     expression->data.binary.right = right;
 

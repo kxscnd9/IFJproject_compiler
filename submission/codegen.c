@@ -17,7 +17,7 @@
 #define UNREACHABLE() \
     fprintf(stderr, "Unreachable code reached: %s\n", __func__)
 
-static void generate_builtin_print(FILE* output_file) {
+static void generate_builtin_print() {
     const char* print_fun =
         "LABEL $print\n"
         "CREATEFRAME\n"
@@ -42,7 +42,7 @@ static void generate_builtin_print(FILE* output_file) {
     printf("%s", print_fun);
 }
 
-static void generate_builtin_readline(FILE* output_file) {
+static void generate_builtin_readline() {
     const char* readline_fun =
         "LABEL $readLine\n"
         "CREATEFRAME\n"
@@ -57,7 +57,7 @@ static void generate_builtin_readline(FILE* output_file) {
     printf("%s", readline_fun);
 }
 
-static void generate_builtin_readint(FILE* output_file) {
+static void generate_builtin_readint() {
     const char* readint_fun =
         "LABEL $readInt\n"
         "CREATEFRAME\n"
@@ -79,7 +79,7 @@ static void generate_builtin_readint(FILE* output_file) {
     printf("%s", readint_fun);
 }
 
-static void generate_builtin_readdouble(FILE* output_file) {
+static void generate_builtin_readdouble() {
     const char* readdouble_fun =
         "LABEL $readDouble\n"
         "CREATEFRAME\n"
@@ -101,7 +101,7 @@ static void generate_builtin_readdouble(FILE* output_file) {
     printf("%s", readdouble_fun);
 }
 
-static void generate_builtin_to_str(FILE* output_file) {
+static void generate_builtin_to_str() {
     const char* to_str_fun =
         "LABEL $toStr\n"
         "CREATEFRAME\n"
@@ -137,7 +137,7 @@ static void generate_builtin_to_str(FILE* output_file) {
     printf("%s", to_str_fun);
 }
 
-static void generate_builtin_to_int(FILE* output_file) {
+static void generate_builtin_to_int() {
     const char* to_int_fun =
         "LABEL $toInt\n"
         "CREATEFRAME\n"
@@ -154,7 +154,7 @@ static void generate_builtin_to_int(FILE* output_file) {
     printf("%s", to_int_fun);
 }
 
-static void generate_builtin_str_length(FILE* output_file) {
+static void generate_builtin_str_length() {
     const char* str_length_fun =
         "LABEL $strLength\n"
         "CREATEFRAME\n"
@@ -171,14 +171,14 @@ static void generate_builtin_str_length(FILE* output_file) {
     printf("%s", str_length_fun);
 }
 
-void generate_builtins(FILE* output_file) {
-    generate_builtin_print(output_file);
-    generate_builtin_readline(output_file);
-    generate_builtin_readint(output_file);
-    generate_builtin_readdouble(output_file);
-    generate_builtin_to_str(output_file);
-    generate_builtin_to_int(output_file);
-    generate_builtin_str_length(output_file);
+void generate_builtins() {
+    generate_builtin_print();
+    generate_builtin_readline();
+    generate_builtin_readint();
+    generate_builtin_readdouble();
+    generate_builtin_to_str();
+    generate_builtin_to_int();
+    generate_builtin_str_length();
 }
 
 static const char* emit_target_symbol_name(Address name_address,
@@ -242,7 +242,7 @@ static const char* make_valid_target_string(const char* s) {
     for (size_t i = 0; s[i] != '\0'; i++) {
         strlen++;
         unsigned char c = (unsigned char)s[i];
-        if ((c >= 0 && c <= 32) || c == 35 || c == 92) {
+        if (c <= 32 || c == 35 || c == 92) {
             extra_len += 3;  // 32 -> \xyz (3 char)
         }
     }
@@ -256,7 +256,7 @@ static const char* make_valid_target_string(const char* s) {
     size_t offset = 0;
     for (size_t i = 0; i < strlen; i++) {
         unsigned char c = (unsigned char)s[i];
-        if ((c >= 0 && c <= 32) || c == 35 || c == 92) {
+        if (c <= 32 || c == 35 || c == 92) {
             offset += sprintf(target_str + offset, "\\%.3d", c);
         } else {
             target_str[offset++] = s[i];
@@ -278,9 +278,7 @@ static const char* emit_target_symbol_string_literal(Address string_literal) {
     return string_buf;
 }
 
-static const char* emit_target_symbol_unit_literal(Address unit_literal) {
-    return "nil@nil";
-}
+static const char* emit_target_symbol_unit_literal() { return "nil@nil"; }
 
 static const char* emit_target_symbol_literal(Address literal) {
     switch (literal.as.constant.kind) {
@@ -291,7 +289,7 @@ static const char* emit_target_symbol_literal(Address literal) {
         case Constant_String:
             return emit_target_symbol_string_literal(literal);
         case Constant_Unit:
-            return emit_target_symbol_unit_literal(literal);
+            return emit_target_symbol_unit_literal();
         default:
             UNREACHABLE();
             return "??";
@@ -342,17 +340,40 @@ const char* emit_target_symbol(Address address, StorageSpecifier storage) {
     }
 }
 
-void codegen_emit_binary_op(Instruction instruction, FILE* output_file) {
+static void codegen_emit_implicit_conversion(Instruction instruction) {
+    if (instruction.arg1.type == T_DOUBLE && instruction.arg2.type == T_INT) {
+        printf("INT2FLOAT %s %s\n", emit_target_symbol(instruction.arg2, LF),
+               emit_target_symbol(instruction.arg2, LF));
+    }
+    if (instruction.arg2.type == T_DOUBLE && instruction.arg1.type == T_INT) {
+        printf("INT2FLOAT %s %s\n", emit_target_symbol(instruction.arg1, LF),
+               emit_target_symbol(instruction.arg1, LF));
+    }
+}
+
+void codegen_emit_binary_op(Instruction instruction) {
     ifj_assert(instruction.opcode == Opcode_Binary);
 
+    // I wonder if this is a hack and I should've
+    // dont this in IR, or this is okay solution
+    switch (instruction.binary_operation) {
+        case Op_Add:
+        case Op_Sub:
+        case Op_Mul:
+        case Op_Idiv:
+            codegen_emit_implicit_conversion(instruction);
+            break;
+
+        default:
+            break;
+    }
     switch (instruction.binary_operation) {
         case Op_Add:
             // Should be type checked so i can take type
             // of either lhs or rhs
             if (instruction.result.type == T_STRING) {
                 printf("CONCAT ");
-            }
-            else {
+            } else {
                 printf("ADD ");
             }
             break;
@@ -398,7 +419,7 @@ void codegen_emit_binary_op(Instruction instruction, FILE* output_file) {
     }
 }
 
-void codegen_emit_unary_op(Instruction instruction, FILE* output_file) {
+void codegen_emit_unary_op(Instruction instruction) {
     ifj_assert(instruction.opcode == Opcode_Unary);
 
     switch (instruction.binary_operation) {
@@ -413,27 +434,41 @@ void codegen_emit_unary_op(Instruction instruction, FILE* output_file) {
             exit(99);
     }
 
-    const char* unary_lit = instruction.arg1.type == T_DOUBLE ?
-        "float@0x0p+0" : "int@0";
+    const char* unary_lit =
+        instruction.arg1.type == T_DOUBLE ? "float@0x0p+0" : "int@0";
 
     printf("%s %s %s\n", emit_target_symbol(instruction.result, LF), unary_lit,
            emit_target_symbol(instruction.arg1, LF));
 }
 
-void codegen_emit(Instruction instruction, FILE* output_file) {
+static bool should_copy_implicit_convert(Instruction instruction) {
+    bool is_clean_temp = instruction.result.type == T_ANY &&
+                         instruction.result.kind == Addr_Temp;
+    bool lhs_valid_convert =
+        instruction.result.type == T_DOUBLE || is_clean_temp;
+    return lhs_valid_convert && instruction.arg1.type == T_INT;
+}
+
+void codegen_emit(Instruction instruction) {
     switch (instruction.opcode) {
         case Opcode_Binary:
-            codegen_emit_binary_op(instruction, output_file);
+            codegen_emit_binary_op(instruction);
             break;
 
         case Opcode_Unary:
-            codegen_emit_unary_op(instruction, output_file);
+            codegen_emit_unary_op(instruction);
             break;
 
         case Opcode_Copy:
-            // TODO: add INT2DOUBLE for widening conversion
-            printf("MOVE %s %s\n", emit_target_symbol(instruction.result, LF),
-                   emit_target_symbol(instruction.arg1, LF));
+            if (should_copy_implicit_convert(instruction)) {
+                printf("INT2FLOAT %s %s\n",
+                       emit_target_symbol(instruction.result, LF),
+                       emit_target_symbol(instruction.arg1, LF));
+            } else {
+                printf("MOVE %s %s\n",
+                       emit_target_symbol(instruction.result, LF),
+                       emit_target_symbol(instruction.arg1, LF));
+            }
             break;
 
         case Opcode_Label: {
@@ -486,15 +521,11 @@ void codegen_emit(Instruction instruction, FILE* output_file) {
     }
 }
 
-void codegen_temp_slot(uint64_t tmp_id, FILE* out) {
-    if (out == NULL) {
-        fprintf(stderr, "Provide valid output FILE*");
-        return;
-    }
+void codegen_temp_slot(uint64_t tmp_id) {
     printf("DEFVAR LF@%%t%lu\n", tmp_id);
 }
 
-int generate_target_code(IR ir, FILE* out) {
+int generate_target_code(IR ir) {
     printf("LABEL $%s\n", ir.function_symbol->key);
     printf("CREATEFRAME\n");
     printf("PUSHFRAME\n");
@@ -512,15 +543,15 @@ int generate_target_code(IR ir, FILE* out) {
     }
 
     for (uint64_t i = 0; i < ir.ctx->temp_id; i++) {
-        codegen_temp_slot(i, out);
+        codegen_temp_slot(i);
     }
 
     for (size_t i = 0; i < ir.locals.len; i++) {
-        printf("DEFVAR LF@%s\n", ir.locals.names[i]);
+        printf("DEFVAR LF@%s\n", ir.locals.names[i].name);
     }
 
     for (size_t i = 0; i < ir.instructions.len; i++) {
-        codegen_emit(ir.instructions.instructions[i], out);
+        codegen_emit(ir.instructions.instructions[i]);
     }
     return 0;
 }

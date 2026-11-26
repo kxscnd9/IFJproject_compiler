@@ -1,8 +1,7 @@
 CC = gcc
-CFLAGS = -Wall -Wextra -ggdb -fno-omit-frame-pointer
+CFLAGS = -Wall -Wextra
 TARGET = main
 
-# sem_analyzer.c
 SRCS = main.c \
 	   symtable.c \
 	   scope_table.c \

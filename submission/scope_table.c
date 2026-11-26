@@ -128,15 +128,15 @@ void scope_table_dump(ScopeTable* st) {
 }
 
 void scope_table_test() {
-    ScopeTable st = scope_table_create();
-    SymbolData s1 = {.key = "x0", .sym_type = S_VAR, .data_type = T_INT};
-    scope_table_declare(&st, &s1);
-    SymTable* b1 = scope_table_enter_scope(&st);
-    SymbolData* s1_vld = scope_table_is_declared(&st, "x0");
-    if (s1_vld == NULL) {
-        fprintf(stderr, "failed to do nested lookup\n");
-        return;
-    }
-
-    scope_table_dump(&st);
+    // ScopeTable st = scope_table_create();
+    // SymbolData s1 = {.key = "x0", .sym_type = S_VAR, .data_type = T_INT};
+    // scope_table_declare(&st, &s1);
+    // SymTable* b1 = scope_table_enter_scope(&st);
+    // SymbolData* s1_vld = scope_table_is_declared(&st, "x0");
+    // if (s1_vld == NULL) {
+    //     fprintf(stderr, "failed to do nested lookup\n");
+    //     return;
+    // }
+    //
+    // scope_table_dump(&st);
 }

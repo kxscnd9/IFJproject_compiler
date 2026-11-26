@@ -18,7 +18,15 @@ typedef enum StorageSpecifier {
     GF,
 } StorageSpecifier;
 
-void generate_builtins(FILE* output_file);
-int generate_target_code(IR ir, FILE* output_file);
+/**
+ * Generates builtin functions from IFJ26
+ */
+void generate_builtins();
+
+/**
+ * Takes IR (Intermediete Representation) as a parameter
+ * and generates target code from it to stdout
+ */
+int generate_target_code(IR ir);
 
 #endif  // CODEGEN_H__

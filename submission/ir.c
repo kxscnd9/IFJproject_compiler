@@ -60,7 +60,7 @@ int instruction_array_append(InstructionArray* instructions, Instruction ist) {
 
 LocalNames local_names_new(size_t cap) {
     LocalNames res = {0};
-    res.names = malloc(cap * sizeof(char*));
+    res.names = malloc(cap * sizeof(LocalName));
     if (res.names == NULL) {
         return res;
     }
@@ -76,7 +76,7 @@ static int local_names_maybe_realloc(LocalNames* names) {
     }
 
     size_t new_cap = names->cap * 2;
-    char** tmp = realloc(names->names, new_cap * sizeof(char*));
+    LocalName* tmp = realloc(names->names, new_cap * sizeof(LocalName));
     if (tmp == NULL) {
         return 1;
     }
@@ -92,7 +92,6 @@ static char* mangle_symbol(SymbolData* symbol) {
     // original + _(1) + uint8_t (3) + \0 (1)
     mangled_len += 1 + 3 + 1;
     char* mangled_name = malloc(mangled_len * sizeof(char));
-    // TODO: i would like to have block id in hex for readibility
     snprintf(mangled_name, mangled_len, "%s_%u", symbol->key, symbol->block_id);
 
     return mangled_name;
@@ -106,7 +105,8 @@ int local_name_create(LocalNames* names, SymbolData* symbol) {
         exit(99);
     }
     char* mangled_symbol_name = mangle_symbol(symbol);
-    names->names[names->len++] = mangled_symbol_name;
+    names->names[names->len++] =
+        (LocalName){mangled_symbol_name, symbol->data_type};
     return 0;
 }
 
@@ -164,7 +164,6 @@ const BinaryOperation ast_expr_op_to_ir_op[] = {[AST_OP_ADD] = Op_Add,
 
 static Address ast_expression_binary_to_ir(ASTExpression* ast_expr, IR* ir) {
     ifj_assert(ast_expr->type == AST_EXPR_BINARY);
-    // Lets see if i can lover Gte, Lte and Not_Eq in codegen
     Address lhs = ast_expression_to_ir(ast_expr->data.binary.left, ir);
     Address rhs = ast_expression_to_ir(ast_expr->data.binary.right, ir);
     BinaryOperation op = ast_expr_op_to_ir_op[ast_expr->data.binary.operator];
@@ -174,8 +173,7 @@ static Address ast_expression_binary_to_ir(ASTExpression* ast_expr, IR* ir) {
     Address res = address_temp(new_temp(ir->ctx));
     if (lhs.type == T_DOUBLE || rhs.type == T_DOUBLE) {
         res.type = T_DOUBLE;
-    }
-    else {
+    } else {
         res.type = lhs.type;
     }
 
@@ -213,7 +211,7 @@ static Address ast_expression_compound_relop_to_ir(ASTExpression* ast_expr,
     Address relop_eq_res = address_temp(new_temp(ir->ctx));
     Instruction relop_eq_inst =
         instruction_binary(relop_eq_res, relop_eq, relop_res, eq_res);
-    ir_add_instruction(ir, relop_inst);
+    ir_add_instruction(ir, relop_eq_inst);
 
     return relop_eq_res;
 }
@@ -291,15 +289,13 @@ Address ast_expression_to_ir(ASTExpression* ast_expr, IR* ir) {
     return dest;
 }
 
-// Right now alternative calling convetion where params go onto
-// the stack
 Address ast_call_to_ir(ASTCall* ast_call, IR* ir) {
-    // also could just eval first onto a stack, and then do all param one after
-    // another but for now not necessary
     for (size_t i = 0; i < ast_call->arg_count; i++) {
         Address param_res = ast_expression_to_ir(ast_call->arguments[i], ir);
         // make instruction_param only take only 1 param
         // no need for param_name
+        //
+        // 26-11-2026: Im not doing it, code works now
         ir_add_instruction(ir, instruction_param(param_res, param_res));
     }
     Address fun_name = address_name(ast_call->function_symbol);
@@ -348,7 +344,6 @@ void ast_return_to_ir(ASTStatement* ast_stmt, IR* ir) {
     ir_add_instruction(ir, instruction_return(return_value));
 }
 
-// NOTE: there might be a need to add a copy at the end but not sure now
 void ast_value_stmt_to_ir(ASTStatement* ast_stmt, IR* ir) {
     ast_value_to_ir(ast_stmt->data.value_stmt.value, ir);
 }

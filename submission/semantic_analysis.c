@@ -1,7 +1,7 @@
 /**
- *
- *
- *
+ * Author: Filip Nyahay
+ * xlogin: xnyahaf00
+ * Created: 25-11-2026
  */
 
 #include <assert.h>
@@ -9,6 +9,38 @@
 
 #include "ast.h"
 #include "symtable.h"
+
+int semantic_main_function_pass(ASTProgram* program) {
+    ASTFunction main_function;
+
+    int count = 0;
+    for (size_t i = 0; i < program->function_count; i++) {
+        if (program->functions[i].is_main) {
+            main_function = program->functions[i];
+            count++;
+        }
+    }
+
+    switch (count) {
+        case 0:
+            return 3;
+        case 1:
+            break;
+        default:
+            return 4;
+    }
+
+    if (main_function.param_count != 0) {
+        fprintf(stderr, "Main cant have any params\n");
+        return 5;
+    }
+
+    if (main_function.symbol->data_type != T_UNIT) {
+        return 6;
+    }
+
+    return 0;
+}
 
 static bool is_same_type(DataType dest, DataType expr) {
     assert(dest != T_INFERRED);
@@ -68,27 +100,29 @@ static struct TypeCheckOps type_table[4][4] = {
         {UNIT_OPS_MASK},  // UNIT UNIT
     }};
 
-enum table_type {
-    TT_INT = 0,
-    TT_DOUBLE,
-    TT_STRING,
-    TT_UNIT
-};
-
+enum table_type { TT_INT = 0, TT_DOUBLE, TT_STRING, TT_UNIT };
 
 static enum table_type data_type_to_table_type(DataType type) {
     assert(type == T_INT || type == T_DOUBLE || type == T_STRING ||
-            type == T_UNIT);
+           type == T_UNIT);
 
     switch (type) {
-        case T_INT: return TT_INT;
-        case T_DOUBLE: return TT_DOUBLE;
-        case T_STRING: return TT_STRING;
-        case T_UNIT: return TT_UNIT;
+        case T_INT:
+            return TT_INT;
+        case T_DOUBLE:
+            return TT_DOUBLE;
+        case T_STRING:
+            return TT_STRING;
+        case T_UNIT:
+            return TT_UNIT;
+        default:
+            fprintf(stderr, "Invalid type in type talbe\n");
+            exit(99);
     }
 }
 
-bool is_binary_operation_valid(enum table_type lhs, enum table_type rhs, ASTOperator op) {
+bool is_binary_operation_valid(enum table_type lhs, enum table_type rhs,
+                               ASTOperator op) {
     return (type_table[lhs][rhs].ops_mask & OP_BIT(op)) != 0;
 }
 
@@ -100,9 +134,8 @@ static DataType type_check_binary_expression(ASTExpression* expr, int* err) {
     DataType rhs_type = type_check_expression(expr->data.binary.right, err);
 
     bool valid_type = is_binary_operation_valid(
-            data_type_to_table_type(lhs_type),
-            data_type_to_table_type(rhs_type),
-            expr->data.binary.operator);
+        data_type_to_table_type(lhs_type), data_type_to_table_type(rhs_type),
+        expr->data.binary.operator);
 
     if (valid_type == false) {
         fprintf(stderr, "Binary operation has invalid operand types\n");
@@ -145,6 +178,10 @@ static DataType type_check_unary_expression(ASTExpression* expr, int* err) {
             *err = 0;
             return value_data_type;
     }
+    // Get rid of warning
+    fprintf(stderr, "%s: Unreachable\n", __func__);
+    *err = 99;
+    return T_ERROR;
 }
 
 static DataType type_check_expression(ASTExpression* expr, int* err) {
@@ -177,6 +214,11 @@ static DataType type_check_expression(ASTExpression* expr, int* err) {
         case AST_EXPR_BINARY:
             return type_check_binary_expression(expr, err);
     }
+
+    // Get rid of gcc warnings
+    fprintf(stderr, "%s: Unreachable\n", __func__);
+    *err = 99;
+    return T_ERROR;
 }
 
 static DataType type_check_call(ASTCall* call, int* err) {
@@ -188,7 +230,7 @@ static DataType type_check_call(ASTCall* call, int* err) {
         return T_ERROR;
     }
     for (size_t i = 0; i < symbol->function_data.params_count; i++) {
-        // builtin functions have T_ANY, but user defined onse, cant have it
+        // builtin functions have T_ANY, but user defined ones, cant have it
         if (symbol->function_data.function_params[i]->data_type == T_ANY) {
             continue;
         }
@@ -200,8 +242,6 @@ static DataType type_check_call(ASTCall* call, int* err) {
         }
     }
     *err = 0;
-    // TODO: this code will most likely need change
-    // when it comes to infering types, but not right now
     return symbol->data_type;
 }
 
@@ -216,38 +256,6 @@ static DataType type_check_value(ASTValue* value, int* err) {
     assert(0 && "unreachable");
 }
 
-int semantic_main_function_pass(ASTProgram* program) {
-    ASTFunction main_function;
-
-    int count = 0;
-    for (size_t i = 0; i < program->function_count; i++) {
-        if (program->functions[i].is_main) {
-            main_function = program->functions[i];
-            count++;
-        }
-    }
-
-    switch (count) {
-        case 0:
-            return 3;
-        case 1:
-            break;
-        default:
-            return 4;
-    }
-
-    if (main_function.param_count != 0) {
-        fprintf(stderr, "Main cant have any params\n");
-        return 5;
-    }
-
-    if (main_function.symbol->data_type != T_UNIT) {
-        return 6;
-    }
-
-    return 0;
-}
-
 int type_check_block(ASTBlock* block);
 
 int type_check_variable_def(ASTStatement* var_def) {
@@ -259,7 +267,7 @@ int type_check_variable_def(ASTStatement* var_def) {
     }
     DataType var_def_type = var_def->data.variable_def.symbol->data_type;
     if (var_def_type == T_INFERRED) {
-        var_def_type = init_type;
+        var_def->data.variable_def.symbol->data_type = init_type;
         return 0;
     }
     if (can_implicit_convert(var_def_type, init_type)) {
@@ -276,7 +284,18 @@ int type_check_variable_def(ASTStatement* var_def) {
 int type_check_assignment(ASTStatement* assign) {
     int ok = 0;
     DataType expr_type = type_check_value(assign->data.assignment.value, &ok);
-    // TODO: same as var def
+    if (ok != 0) {
+        fprintf(stderr, "Typecheck error with rhs of asssingment\n");
+        return 6;
+    }
+    // The only implicit conversion
+    if (assign->data.assignment.target_symbol->data_type == T_DOUBLE &&
+        expr_type == T_INT) {
+        return 0;
+    }
+    if (assign->data.assignment.target_symbol->data_type != expr_type) {
+        return 6;
+    }
     return ok;
 }
 

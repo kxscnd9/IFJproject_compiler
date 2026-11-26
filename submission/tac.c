@@ -11,7 +11,9 @@
 #include <string.h>
 
 Address address_name(SymbolData* name_symbol) {
-    return (Address){.kind = Addr_Name, .as.name = name_symbol};
+    return (Address){.kind = Addr_Name,
+                     .type = name_symbol->data_type,
+                     .as.name = name_symbol};
 }
 
 Address address_int_constant(int32_t int_constant) {
@@ -36,13 +38,12 @@ Address address_string_constant(char* string_constant) {
 }
 
 Address address_unit_constant() {
-    return (Address){.kind = Addr_Constant,
-        .type = T_ANY,
-        {.constant.kind = Constant_Unit}};
+    return (Address){
+        .kind = Addr_Constant, .type = T_ANY, {.constant.kind = Constant_Unit}};
 }
 
 Address address_temp(uint64_t temp_number) {
-    return (Address){.kind = Addr_Temp, .as.temp = temp_number};
+    return (Address){.kind = Addr_Temp, .type = T_ANY, .as.temp = temp_number};
 }
 
 Address address_label(uint64_t label_id) {
@@ -131,7 +132,6 @@ Instruction instruction_cond_jmp(Address cond, Address if_true_lbl,
                          .arg2 = if_false_lbl};
 }
 
-// Maybe result should just be a compiler temporary right away?
 Instruction instruction_funcall(Address result, Address fun_name,
                                 Address param_count) {
     return (Instruction){.result = result,

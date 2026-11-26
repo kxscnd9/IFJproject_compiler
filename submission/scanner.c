@@ -163,8 +163,7 @@ const char* token_type_to_string(enum token_types type) {
     }
 }
 
-static void scanner_check_line_start(struct scanner* scanner,
-                                     struct token* token) {
+void scanner_check_line_start(struct scanner* scanner, struct token* token) {
     if (!scanner->line_start_pending) {
         return;
     }
@@ -204,8 +203,8 @@ struct token get_next_token(struct scanner* scanner) {
            scanner->current_state == STATE_INDENTATION) {
         switch (scanner->current_state) {
             case STATE_SINK:
-
                 error("[scanner] lexical error(1): Invalid token", &token, 1);
+                break;
 
             case STATE_START:
 
@@ -745,7 +744,7 @@ struct token get_next_token(struct scanner* scanner) {
 
                 break;
 
-            case STATE_BLOCK_COMMENT:
+            case STATE_BLOCK_COMMENT: {
                 int depth = 1;
                 bool newline = false;
                 while (scanner->current_char != EOF) {
@@ -794,7 +793,7 @@ struct token get_next_token(struct scanner* scanner) {
                     break;
                 }
 
-                break;
+            } break;
 
             case STATE_INITIAL_INDENTATION:
             case STATE_INDENTATION: {

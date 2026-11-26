@@ -11,21 +11,6 @@
 
 #include "symtable.h"
 
-/**
- * Assert macro for ifj compiler project
- * used to assert the state of the program
- * like validity of passed arguments.
- *
- * when assertion failes, the macro calls
- * exit with code 99, meaning internal compiler error
- */
-#define ifj_assert(_e, ...)                                           \
-    if (!(_e)) {                                                      \
-        fprintf(stderr, "assertion failed (%s.c): " __VA_ARGS__ "\n", \
-                __func__);                                            \
-        exit(99);                                                     \
-    }
-
 #define debug_println(msg) fprintf(stderr, "%s %s\n", __func__, (msg));
 
 // Three Address Code (TAC) Intermediate Representation
@@ -43,7 +28,7 @@ typedef enum ConstantKind {
     Constant_Int,
     Constant_Double,
     Constant_String,
-    Constant_Unit,  // Idk if this is necessary
+    Constant_Unit,
 } ConstantKind;
 
 typedef struct AddressConstant {
@@ -66,6 +51,7 @@ typedef struct Address {
     } as;
 } Address;
 
+// Address constructors
 Address address_name(SymbolData* name_symbol);
 Address address_int_constant(int32_t int_constant);
 Address address_double_constant(double double_constant);
@@ -74,6 +60,9 @@ Address address_unit_constant();
 Address address_temp(uint64_t temp_number);
 Address address_label(uint64_t label_id);
 
+/**
+ * Prints textual respresntation of `address` to stdou
+ */
 void address_print(Address address);
 
 typedef enum Opcode {
@@ -112,10 +101,13 @@ typedef struct Instruction {
     Address result, arg1, arg2;
 } Instruction;
 
+// Instruction constructors
 Instruction instruction_binary(Address result, BinaryOperation op, Address arg1,
                                Address arg2);
 // NOTE (Filip Nyahay, 24-11-2026): BinaryOperation enum name
 // is kind of misleading, since its also used for unary operation
+//
+// 26-11-2026: Im not chaging it anymore
 Instruction instruction_unary(Address result, BinaryOperation op, Address arg1);
 Instruction instruction_copy(Address dest, Address source);
 Instruction instruction_label(Address lbl);
@@ -127,6 +119,9 @@ Instruction instruction_funcall(Address result, Address fun_name,
 Instruction instruction_param(Address param, Address param_name);
 Instruction instruction_return(Address value);
 
+/**
+ * Prints textual representation of `instruction` to stdout
+ */
 void instruction_print(Instruction instruction);
 
 #endif  // TAC_H__
