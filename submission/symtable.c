@@ -7,9 +7,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+// Marker of a deleted slot, only its address is comparedd
 static SymbolData tombstone_symbol;
 static SymbolData* const TOMBSTONE = &tombstone_symbol;
 
+// Allocates symbol
 SymbolData* symbol_new(char* key, SymbolType stype, DataType dtype) {
     SymbolData* s = malloc(sizeof(SymbolData));
     if (s == NULL) {
@@ -22,6 +24,7 @@ SymbolData* symbol_new(char* key, SymbolType stype, DataType dtype) {
     return s;
 }
 
+// Allocates function symbol
 SymbolData* function_symbol_new(char* key, DataType dtype,
                                 FunctionSymbolData data) {
     SymbolData* s = malloc(sizeof(SymbolData));
@@ -46,8 +49,7 @@ static size_t hash(const char* str, size_t size) {
     return h % size;
 }
 
-// Insert symbol into hash table, returns true if successful, false if table is
-// full
+// Stores the symbol pointer into the first free slot - unused, deleted, returns false if there isnt one
 static bool place(SymbolData** items, size_t size, SymbolData* symbol) {
     size_t idx = hash(symbol->key, size);
     for (size_t n = 0; n < size; n++) {
@@ -64,7 +66,7 @@ static bool place(SymbolData** items, size_t size, SymbolData* symbol) {
     return false;
 }
 
-// Resize the hash table to a new size, rehashing all existing items
+//Resize the hash table to a new size, rehashing all existing items
 static bool st_expand(SymTable* table, size_t new_size) {
     SymbolData** new_items = calloc(new_size, sizeof(SymbolData*));
     if (!new_items) {
@@ -100,12 +102,12 @@ SymTable* st_create(size_t initial_size) {
     }
     table->size = real_size;
     table->count = 0;
-    table->parent = NULL;  // Initialize pointer parent
-    table->block_id = 0;   // Initialize block ID
+    table->parent = NULL;
+    table->block_id = 0;
     return table;
 }
 
-// Searches fora symbol by the key, returns pointer if found
+//Searches fora symbol by the key in this table, returns pointer if found
 SymbolData* st_search(const SymTable* table, const char* key) {
     if (!table || !key) {
         return NULL;
@@ -113,10 +115,11 @@ SymbolData* st_search(const SymTable* table, const char* key) {
     size_t index = hash(key, table->size);
     for (size_t steps = 0; steps < table->size; steps++) {
         SymbolData* item = table->items[index];
-        // Stop
+        // unused slot -> not found
         if (item == NULL) {
             return NULL;
         }
+        // tombstone is skipped
         if (item != TOMBSTONE && strcmp(item->key, key) == 0) {
             return item;
         }
@@ -125,7 +128,7 @@ SymbolData* st_search(const SymTable* table, const char* key) {
     return NULL;
 }
 
-// Inserts new symboll into the table, key exists = returns false
+// Inserts an allocated symbol, table owns it and key, key exists = returns false
 bool st_insert(SymTable* table, SymbolData* symbol) {
     if (!table || !symbol || !symbol->key) {
         return false;
@@ -163,6 +166,7 @@ bool st_delete(SymTable* table, const char* key) {
         if (slot != TOMBSTONE && strcmp(slot->key, key) == 0) {
             free(slot->key);
             free(slot);
+            // tombstone keeps the following symbols searchanle
             table->items[pos] = TOMBSTONE;
             table->count--;
             return true;
