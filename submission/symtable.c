@@ -49,7 +49,8 @@ static size_t hash(const char* str, size_t size) {
     return h % size;
 }
 
-// Stores the symbol pointer into the first free slot - unused, deleted, returns false if there isnt one
+// Stores the symbol pointer into the first free slot - unused, deleted, returns
+// false if there isnt one
 static bool place(SymbolData** items, size_t size, SymbolData* symbol) {
     size_t idx = hash(symbol->key, size);
     for (size_t n = 0; n < size; n++) {
@@ -66,7 +67,7 @@ static bool place(SymbolData** items, size_t size, SymbolData* symbol) {
     return false;
 }
 
-//Resize the hash table to a new size, rehashing all existing items
+// Resize the hash table to a new size, rehashing all existing items
 static bool st_expand(SymTable* table, size_t new_size) {
     SymbolData** new_items = calloc(new_size, sizeof(SymbolData*));
     if (!new_items) {
@@ -107,7 +108,7 @@ SymTable* st_create(size_t initial_size) {
     return table;
 }
 
-//Searches fora symbol by the key in this table, returns pointer if found
+// Searches fora symbol by the key in this table, returns pointer if found
 SymbolData* st_search(const SymTable* table, const char* key) {
     if (!table || !key) {
         return NULL;
@@ -128,7 +129,8 @@ SymbolData* st_search(const SymTable* table, const char* key) {
     return NULL;
 }
 
-// Inserts an allocated symbol, table owns it and key, key exists = returns false
+// Inserts an allocated symbol, table owns it and key, key exists = returns
+// false
 bool st_insert(SymTable* table, SymbolData* symbol) {
     if (!table || !symbol || !symbol->key) {
         return false;

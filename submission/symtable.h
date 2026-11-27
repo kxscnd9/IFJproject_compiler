@@ -50,23 +50,24 @@ SymbolData* function_symbol_new(char* key, DataType dtype,
 
 // Symbol table of one block
 typedef struct SymTable {
-    SymbolData** items;  // Array of pointers to items
-    size_t size; // number of slots
-    size_t count; // number of stored symbols
-    struct SymTable* parent; // pointer to parent
-    int block_id; // number of the block
+    SymbolData** items;       // Array of pointers to items
+    size_t size;              // number of slots
+    size_t count;             // number of stored symbols
+    struct SymTable* parent;  // pointer to parent
+    int block_id;             // number of the block
 } SymTable;
 
 // There are more comments in the code of functions
 // Create a new symbol table with given size (default size if 0)
 SymTable* st_create(size_t initial_size);
-// Insert an allocated symbol, no copy. The tble owns it and key. Returns false on NULL argument or duplicate key in table.
+// Insert an allocated symbol, no copy. The tble owns it and key. Returns false
+// on NULL argument or duplicate key in table.
 bool st_insert(SymTable* table, SymbolData* symbol);
 // Search for a symbol by key in this table
 SymbolData* st_search(const SymTable* table, const char* key);
 // Delete a symbol by key
 bool st_delete(SymTable* table, const char* key);
-//Free the symbol table and its contents
+// Free the symbol table and its contents
 void st_destroy(SymTable* table);
 // Print all symbols
 void st_dump(SymTable* table);

@@ -171,6 +171,125 @@ static void generate_builtin_str_length() {
     printf("%s", str_length_fun);
 }
 
+static void generate_builtin_sub_str() {
+    const char* sub_str_fun =
+        "LABEL $subStr\n"
+        "CREATEFRAME\n"
+        "PUSHFRAME\n"
+        "DEFVAR LF@_value\n"
+        "DEFVAR LF@_start\n"
+        "DEFVAR LF@_end\n"
+        "POPS LF@_end\n"
+        "POPS LF@_start\n"
+        "POPS LF@_value\n"
+        "DEFVAR LF@_return\n"
+        "DEFVAR LF@__start_lt\n"
+        "DEFVAR LF@__end_lt\n"
+        "DEFVAR LF@__start_end\n"
+        "DEFVAR LF@__strlen\n"
+        "STRLEN LF@__strlen LF@_value\n"
+        "DEFVAR LF@__start_strlen\n"
+        "DEFVAR LF@__start_strlen_eq\n"
+        "DEFVAR LF@__end_strlen\n"
+        "DEFVAR LF@_i\n"
+        "DEFVAR LF@__char\n"
+        "LT LF@__start_lt LF@_start int@0\n"
+        "JUMPIFEQ __ERR_SUBSTR LF@__start_lt bool@true\n"
+        "LT LF@__end_lt LF@_end int@0\n"
+        "JUMPIFEQ __ERR_SUBSTR LF@__end_lt bool@true\n"
+        "GT LF@__start_end LF@_start LF@_end\n"
+        "JUMPIFEQ __ERR_SUBSTR LF@__start_end bool@true\n"
+        "GT LF@__start_strlen LF@_start LF@__strlen\n"
+        "JUMPIFEQ __ERR_SUBSTR LF@__start_strlen bool@true\n"
+        "EQ LF@__start_strlen_eq LF@_start LF@__strlen\n"
+        "JUMPIFEQ __ERR_SUBSTR LF@__start_strlen_eq bool@true\n"
+        "GT LF@__end_strlen LF@_end LF@__strlen\n"
+        "JUMPIFEQ __ERR_SUBSTR LF@__end_strlen bool@true\n"
+        "MOVE LF@_return string@\n"
+        "MOVE LF@_i LF@_start\n"
+        "LABEL __SUBSTR_LOOP\n"
+        "LT LF@__start_end LF@_i LF@_end\n"
+        "JUMPIFEQ __SUBSTR_END LF@__start_end bool@false\n"
+        "GETCHAR LF@__char LF@_value LF@_i\n"
+        "CONCAT LF@_return LF@_return LF@__char\n"
+        "ADD LF@_i LF@_i int@1\n"
+        "JUMP __SUBSTR_LOOP\n"
+        "LABEL __SUBSTR_END\n"
+        "PUSHS LF@_return\n"
+        "JUMP __END_SUBSTR\n"
+        "LABEL __ERR_SUBSTR\n"
+        "EXIT int@40\n"
+        "LABEL __END_SUBSTR\n"
+        "POPFRAME\n"
+        "RETURN\n"
+        "\n";
+
+    printf("%s", sub_str_fun);
+}
+
+static void generate_builtin_ord() {
+    const char* ord_fun =
+        "LABEL $ord\n"
+        "CREATEFRAME\n"
+        "PUSHFRAME\n"
+        "DEFVAR LF@_value\n"
+        "DEFVAR LF@_index\n"
+        "POPS LF@_index\n"
+        "POPS LF@_value\n"
+        "DEFVAR LF@_return\n"
+        "DEFVAR LF@_value_len\n"
+        "STRLEN LF@_value_len LF@_value\n"
+        "DEFVAR LF@__lt\n"
+        "DEFVAR LF@__lt_zero\n"
+        "DEFVAR LF@__strlen\n"
+        "STRLEN LF@__strlen LF@_value\n"
+        "DEFVAR LF@__strlen_zero\n"
+        "LT LF@__lt_zero LF@_index int@0\n"
+        "JUMPIFEQ __ERR_ORD LF@__lt_zero bool@true\n"
+        "LT LF@__lt LF@_index LF@_value_len\n"
+        "JUMPIFEQ __ERR_ORD LF@__lt bool@false\n"
+        "EQ LF@__strlen_zero LF@__strlen LF@_index\n"
+        "JUMPIFEQ __ERR_ORD LF@__strlen_zero bool@true\n"
+        "STRI2INT LF@_return LF@_value LF@_index\n"
+        "PUSHS LF@_return\n"
+        "JUMP __END_ORD\n"
+        "LABEL __ERR_ORD\n"
+        "PUSHS int@-1\n"
+        "LABEL __END_ORD\n"
+        "POPFRAME\n"
+        "RETURN\n"
+        "\n";
+
+    printf("%s", ord_fun);
+}
+
+static void generate_builtin_chr() {
+    const char* chr_fun =
+        "LABEL $chr\n"
+        "CREATEFRAME\n"
+        "PUSHFRAME\n"
+        "DEFVAR LF@_code\n"
+        "POPS LF@_code\n"
+        "DEFVAR LF@_return\n"
+        "DEFVAR LF@__gt\n"
+        "DEFVAR LF@__lt\n"
+        "GT LF@__gt LF@_code int@127\n"
+        "JUMPIFEQ _ERR_CHR LF@__gt bool@true\n"
+        "LT LF@__lt LF@_code int@0\n"
+        "JUMPIFEQ _ERR_CHR LF@__lt bool@true\n"
+        "INT2CHAR LF@_return LF@_code\n"
+        "PUSHS LF@_return\n"
+        "JUMP __END_CHR\n"
+        "LABEL _ERR_CHR\n"
+        "EXIT int@58\n"
+        "LABEL __END_CHR\n"
+        "POPFRAME\n"
+        "RETURN\n"
+        "\n";
+
+    printf("%s", chr_fun);
+}
+
 void generate_builtins() {
     generate_builtin_print();
     generate_builtin_readline();
@@ -179,6 +298,9 @@ void generate_builtins() {
     generate_builtin_to_str();
     generate_builtin_to_int();
     generate_builtin_str_length();
+    generate_builtin_sub_str();
+    generate_builtin_ord();
+    generate_builtin_chr();
 }
 
 static const char* emit_target_symbol_name(Address name_address,

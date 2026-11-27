@@ -112,6 +112,46 @@ static int parser_register_builtins(SymTable* global_scope) {
         function_symbol_new("strLength", T_INT, str_length_data);
     st_insert(global_scope, str_length_builtin);
 
+    // subStr
+    SymbolData** sub_str_params = malloc(sizeof(SymbolData*) * 3);
+    SymbolData* sub_str_value = symbol_new("value", S_PARAM, T_STRING);
+    sub_str_params[0] = sub_str_value;
+    SymbolData* sub_str_start = symbol_new("start", S_PARAM, T_INT);
+    sub_str_params[1] = sub_str_start;
+    SymbolData* sub_str_end = symbol_new("end", S_PARAM, T_INT);
+    sub_str_params[2] = sub_str_end;
+    FunctionSymbolData sub_str_data = {
+        .function_params = sub_str_params,
+        .params_count = 3,
+    };
+    SymbolData* sub_str_builtin =
+        function_symbol_new("subStr", T_STRING, sub_str_data);
+    st_insert(global_scope, sub_str_builtin);
+
+    // ord
+    SymbolData** ord_params = malloc(sizeof(SymbolData*) * 2);
+    SymbolData* ord_value = symbol_new("value", S_PARAM, T_STRING);
+    ord_params[0] = ord_value;
+    SymbolData* ord_index = symbol_new("index", S_PARAM, T_INT);
+    ord_params[1] = ord_index;
+    FunctionSymbolData ord_data = {
+        .function_params = ord_params,
+        .params_count = 2,
+    };
+    SymbolData* ord_builtin = function_symbol_new("ord", T_INT, ord_data);
+    st_insert(global_scope, ord_builtin);
+
+    // chr
+    SymbolData** chr_params = malloc(sizeof(SymbolData*));
+    SymbolData* chr_code = symbol_new("code", S_PARAM, T_INT);
+    chr_params[0] = chr_code;
+    FunctionSymbolData chr_data = {
+        .function_params = chr_params,
+        .params_count = 1,
+    };
+    SymbolData* chr_builtin = function_symbol_new("chr", T_STRING, chr_data);
+    st_insert(global_scope, chr_builtin);
+
     return 0;
 }
 
